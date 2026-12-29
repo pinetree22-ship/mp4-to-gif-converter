@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MP4 → 고화질 GIF 일괄 변환기 (2-Pass 공통 팔레트)</title>
+  <title>MP4 → 고화질 GIF 일괄 변환기 (LUT 고속 2-Pass)</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     :root {
@@ -15,7 +15,6 @@
       --accent: #4f8cff;
       --accent-hover: #3b7bff;
       --ok: #2ecc71;
-      --warn: #f59e0b;
       --err: #ef4444;
       --err-bg: rgba(239, 68, 68, 0.12);
     }
@@ -27,23 +26,10 @@
       color: var(--text);
       line-height: 1.5;
     }
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 18px 60px;
-    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 28px 18px 60px; }
     header { margin-bottom: 22px; }
-    header h1 {
-      margin: 0 0 6px;
-      font-size: 1.55rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    header p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.94rem;
-    }
+    header h1 { margin: 0 0 6px; font-size: 1.55rem; font-weight: 700; letter-spacing: -0.02em; }
+    header p { margin: 0; color: var(--muted); font-size: 0.94rem; }
     .badge {
       display: inline-block;
       background: rgba(79, 140, 255, 0.14);
@@ -71,32 +57,16 @@
       transition: 0.18s ease;
       background: rgba(255,255,255,0.01);
     }
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--accent);
-      background: rgba(79, 140, 255, 0.06);
-    }
-    .dropzone strong {
-      display: block;
-      font-size: 1.05rem;
-      margin-bottom: 4px;
-    }
-    .dropzone span {
-      color: var(--muted);
-      font-size: 0.88rem;
-    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: rgba(79, 140, 255, 0.06); }
+    .dropzone strong { display: block; font-size: 1.05rem; margin-bottom: 4px; }
+    .dropzone span { color: var(--muted); font-size: 0.88rem; }
     .controls {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 14px;
       margin-top: 16px;
     }
-    .field label {
-      display: block;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin-bottom: 6px;
-      font-weight: 600;
-    }
+    .field label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
     .field select, .field input[type="number"], .field input[type="range"] {
       width: 100%;
       background: #101319;
@@ -106,254 +76,58 @@
       padding: 8px 10px;
       font-size: 0.9rem;
     }
-    .field input[type="range"] {
-      padding: 0;
-      accent-color: var(--accent);
-      height: 36px;
-      border: none;
-      background: transparent;
-    }
-    .range-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .range-val {
-      min-width: 58px;
-      text-align: right;
-      font-variant-numeric: tabular-nums;
-      font-size: 0.88rem;
-      color: #cfe0ff;
-    }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 18px;
-      align-items: center;
-    }
-    button {
-      border: none;
-      border-radius: 9px;
-      padding: 10px 16px;
-      font-size: 0.92rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.15s ease;
-    }
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+    .field input[type="range"] { padding: 0; accent-color: var(--accent); height: 36px; border: none; background: transparent; }
+    .range-row { display: flex; align-items: center; gap: 10px; }
+    .range-val { min-width: 58px; text-align: right; font-variant-numeric: tabular-nums; font-size: 0.88rem; color: #cfe0ff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; align-items: center; }
+    button { border: none; border-radius: 9px; padding: 10px 16px; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--accent); color: #fff; }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-secondary {
-      background: #252b37;
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    .btn-secondary:hover:not(:disabled) { background: #2f3646; }
+    .btn-secondary { background: #252b37; color: var(--text); border: 1px solid var(--border); }
     .btn-ok { background: #1f8a4c; color: #fff; }
-    .btn-ok:hover:not(:disabled) { background: #19743f; }
     .btn-danger { background: #dc2626; color: #fff; }
-    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
-    .hint {
-      color: var(--muted);
-      font-size: 0.82rem;
-      margin-left: auto;
-    }
-    .status-bar {
-      font-size: 0.88rem;
-      color: var(--muted);
-      margin-bottom: 10px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 14px;
-    }
-    .item {
-      background: #12151c;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: border-color 0.2s ease, background 0.2s ease;
-    }
-    .item.oversize {
-      border: 2px solid var(--err);
-      background: #1c1215;
-    }
-    .thumb {
-      aspect-ratio: 16 / 10;
-      background: #0a0c10;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      cursor: zoom-in;
-      position: relative;
-    }
-    .thumb img {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      display: block;
-    }
-    .thumb .placeholder {
-      color: var(--muted);
-      font-size: 0.85rem;
-      padding: 12px;
-      text-align: center;
-    }
-    .oversize-badge {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      background: var(--err);
-      color: #fff;
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-    }
-    .item-body {
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      flex: 1;
-    }
-    .item-name {
-      font-size: 0.9rem;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .item-meta {
-      font-size: 0.8rem;
-      color: var(--muted);
-      min-height: 36px;
-    }
-    .retry-box {
-      background: var(--err-bg);
-      border: 1px solid rgba(239, 68, 68, 0.45);
-      border-radius: 8px;
-      padding: 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .retry-box label {
-      font-size: 0.76rem;
-      color: #fca5a5;
-      font-weight: 600;
-    }
-    .retry-row {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-    .retry-row input[type="number"] {
-      width: 72px;
-      background: #101319;
-      color: var(--text);
-      border: 1px solid rgba(239, 68, 68, 0.55);
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 0.85rem;
-    }
-    .retry-row button {
-      flex: 1;
-      padding: 6px 8px;
-      font-size: 0.8rem;
-    }
-    .progress {
-      height: 6px;
-      background: #232834;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-    .progress > div {
-      height: 100%;
-      width: 0%;
-      background: var(--accent);
-      transition: width 0.12s ease;
-    }
-    .item.oversize .progress > div {
-      background: var(--err);
-    }
-    .item-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: auto;
-    }
-    .item-actions button {
-      padding: 7px 10px;
-      font-size: 0.82rem;
-      flex: 1;
-    }
+    .hint { color: var(--muted); font-size: 0.82rem; margin-left: auto; }
+    .status-bar { font-size: 0.88rem; color: var(--muted); margin-bottom: 10px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+    .item { background: #12151c; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+    .item.oversize { border: 2px solid var(--err); background: #1c1215; }
+    .thumb { aspect-ratio: 16 / 10; background: #0a0c10; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: zoom-in; position: relative; }
+    .thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+    .thumb .placeholder { color: var(--muted); font-size: 0.85rem; padding: 12px; text-align: center; }
+    .oversize-badge { position: absolute; top: 8px; right: 8px; background: var(--err); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+    .item-body { padding: 12px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+    .item-name { font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-meta { font-size: 0.8rem; color: var(--muted); min-height: 36px; }
+    .retry-box { background: var(--err-bg); border: 1px solid rgba(239, 68, 68, 0.45); border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+    .retry-box label { font-size: 0.76rem; color: #fca5a5; font-weight: 600; }
+    .retry-row { display: flex; gap: 6px; align-items: center; }
+    .retry-row input[type="number"] { width: 72px; background: #101319; color: var(--text); border: 1px solid rgba(239, 68, 68, 0.55); border-radius: 6px; padding: 6px 8px; font-size: 0.85rem; }
+    .retry-row button { flex: 1; padding: 6px 8px; font-size: 0.8rem; }
+    .progress { height: 6px; background: #232834; border-radius: 999px; overflow: hidden; }
+    .progress > div { height: 100%; width: 0%; background: var(--accent); transition: width 0.12s ease; }
+    .item.oversize .progress > div { background: var(--err); }
+    .item-actions { display: flex; gap: 8px; margin-top: auto; }
+    .item-actions button { padding: 7px 10px; font-size: 0.82rem; flex: 1; }
     .tag-ok { color: var(--ok); }
-    .tag-warn { color: var(--warn); }
     .tag-err { color: var(--err); font-weight: 600; }
-    .modal {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.82);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 999;
-      padding: 20px;
-    }
+    .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.82); display: none; align-items: center; justify-content: center; z-index: 999; padding: 20px; }
     .modal.open { display: flex; }
-    .modal-content {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      max-width: 94vw;
-      max-height: 92vh;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .modal-content img {
-      max-width: 88vw;
-      max-height: 76vh;
-      object-fit: contain;
-      background: #0a0c10;
-      border-radius: 8px;
-    }
-    .modal-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      font-size: 0.86rem;
-      color: var(--muted);
-    }
+    .modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; max-width: 94vw; max-height: 92vh; display: flex; flex-direction: column; gap: 10px; }
+    .modal-content img { max-width: 88vw; max-height: 76vh; object-fit: contain; background: #0a0c10; border-radius: 8px; }
+    .modal-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 0.86rem; color: var(--muted); }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>MP4 → 고화질 GIF 일괄 변환기 <span class="badge">2-Pass 공통 팔레트</span></h1>
-      <p>원본 비율 유지 · 배경 깜빡임 감소 · 자동 재압축 없이 빠르게 1회 변환하고, 19MB 초과 파일만 빨간색으로 표시해 원하는 FPS로 바로 재변환합니다.</p>
+      <h1>MP4 → 고화질 GIF 일괄 변환기 <span class="badge">RGB LUT 고속 2-Pass</span></h1>
+      <p>원본 비율 유지 · 3D 색상 LUT로 인코딩 속도 대폭 향상 · 19MB 초과 시 빨간 표시 후 개별 FPS 재변환</p>
     </header>
 
     <div class="panel">
       <div id="dropzone" class="dropzone">
         <strong>MP4 / WebM / MOV 파일을 여러 개 끌어다 놓거나 클릭해서 선택하세요</strong>
-        <span>서버 업로드 없이 브라우저 안에서 바로 변환 · 미리보기 · 일괄 ZIP 다운로드</span>
+        <span>서버 업로드 없이 브라우저 로컬 처리 · 일괄 ZIP 다운로드</span>
         <input id="fileInput" type="file" accept="video/mp4,video/webm,video/quicktime,video/*" multiple hidden />
       </div>
 
@@ -383,32 +157,32 @@
         </div>
 
         <div class="field">
-          <label for="widthMode">해상도 (원본 비율 항상 유지)</label>
+          <label for="widthMode">해상도 (원본 비율 유지 · 속도 직결)</label>
           <select id="widthMode">
-            <option value="0">원본 해상도 그대로</option>
-            <option value="720" selected>최대 너비 720px (비율 유지)</option>
-            <option value="640">최대 너비 640px (비율 유지)</option>
-            <option value="540">최대 너비 540px (비율 유지)</option>
-            <option value="480">최대 너비 480px (비율 유지)</option>
+            <option value="720" selected>최대 너비 720px (권장 · 빠름)</option>
+            <option value="640">최대 너비 640px (더 빠름)</option>
+            <option value="540">최대 너비 540px</option>
+            <option value="480">최대 너비 480px</option>
+            <option value="0">원본 해상도 그대로 (모바일 주의)</option>
           </select>
         </div>
 
         <div class="field">
-          <label for="ditherMode">디더링 방식 (깜빡임/화질 제어)</label>
+          <label for="ditherMode">디더링 방식</label>
           <select id="ditherMode">
-            <option value="bayer" selected>Bayer 4×4 (권장 · 깜빡임 최소)</option>
-            <option value="none">없음 (깔끔한 배경 · 최소 용량)</option>
+            <option value="bayer" selected>Bayer 4×4 (권장 · 빠름)</option>
+            <option value="none">없음 (최고속)</option>
             <option value="fs_weak">Floyd-Steinberg 약하게</option>
             <option value="fs_strong">Floyd-Steinberg 강하게</option>
           </select>
         </div>
 
         <div class="field">
-          <label for="colorCount">최대 색상 수 (2-Pass 팔레트)</label>
+          <label for="colorCount">최대 색상 수</label>
           <select id="colorCount">
-            <option value="256" selected>256색 (최고 화질)</option>
-            <option value="192">192색 (균형)</option>
-            <option value="128">128색 (용량 절감)</option>
+            <option value="256" selected>256색</option>
+            <option value="192">192색</option>
+            <option value="128">128색</option>
           </select>
         </div>
       </div>
@@ -421,11 +195,7 @@
       </div>
     </div>
 
-    <div class="status-bar">
-      <span id="summaryText">대기 중인 파일 없음</span>
-      <span id="detailText"></span>
-    </div>
-
+    <div class="status-bar"><span id="summaryText">대기 중인 파일 없음</span></div>
     <div id="grid" class="grid"></div>
   </div>
 
@@ -441,6 +211,9 @@
 
   <script>
     const MAX_BYTES = 19 * 1024 * 1024;
+    const LUT_BITS = 5; // 32x32x32 = 32,768 엔트리
+    const LUT_SHIFT = 8 - LUT_BITS;
+    const LUT_SIZE = 1 << LUT_BITS;
     const BAYER_4X4 = [
       [ 0,  8,  2, 10],
       [12,  4, 14,  6],
@@ -448,58 +221,31 @@
       [15,  7, 13,  5]
     ];
 
-    const state = {
-      items: [],
-      running: false
-    };
-
+    const state = { items: [], running: false };
     const $ = (id) => document.getElementById(id);
     const yieldUI = () => new Promise((r) => setTimeout(r, 0));
 
-    const dropzone = $('dropzone');
-    const fileInput = $('fileInput');
-    const frameMode = $('frameMode');
-    const fpsRange = $('fpsRange');
-    const countRange = $('countRange');
-    const fpsField = $('fpsField');
-    const countField = $('countField');
-    const convertBtn = $('convertBtn');
-    const downloadAllBtn = $('downloadAllBtn');
-    const clearBtn = $('clearBtn');
-    const grid = $('grid');
-    const summaryText = $('summaryText');
-    const modal = $('modal');
-    const modalImg = $('modalImg');
-    const modalInfo = $('modalInfo');
+    const dropzone = $('dropzone'), fileInput = $('fileInput'), frameMode = $('frameMode');
+    const fpsRange = $('fpsRange'), countRange = $('countRange');
+    const convertBtn = $('convertBtn'), downloadAllBtn = $('downloadAllBtn'), clearBtn = $('clearBtn');
+    const grid = $('grid'), summaryText = $('summaryText'), modal = $('modal'), modalImg = $('modalImg'), modalInfo = $('modalInfo');
 
     frameMode.addEventListener('change', () => {
       const isFps = frameMode.value === 'fps';
-      fpsField.style.display = isFps ? '' : 'none';
-      countField.style.display = isFps ? 'none' : '';
+      $('fpsField').style.display = isFps ? '' : 'none';
+      $('countField').style.display = isFps ? 'none' : '';
     });
     fpsRange.addEventListener('input', () => $('fpsVal').textContent = `${fpsRange.value} FPS`);
     countRange.addEventListener('input', () => $('countVal').textContent = `${countRange.value}장`);
 
     dropzone.addEventListener('click', () => fileInput.click());
-    dropzone.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      dropzone.classList.add('dragover');
-    });
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('dragover'); });
     dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
-    dropzone.addEventListener('drop', (e) => {
-      e.preventDefault();
-      dropzone.classList.remove('dragover');
-      addFiles(e.dataTransfer.files);
-    });
-    fileInput.addEventListener('change', (e) => {
-      addFiles(e.target.files);
-      fileInput.value = '';
-    });
+    dropzone.addEventListener('drop', (e) => { e.preventDefault(); dropzone.classList.remove('dragover'); addFiles(e.dataTransfer.files); });
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
 
     $('modalClose').addEventListener('click', () => modal.classList.remove('open'));
-    modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.remove('open');
-    });
+    modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('open'); });
 
     clearBtn.addEventListener('click', () => {
       if (state.running) return;
@@ -512,9 +258,7 @@
       const done = state.items.filter(it => it.gifBlob);
       if (!done.length) return;
       const zip = new JSZip();
-      for (const it of done) {
-        zip.file(it.outName, it.gifBlob);
-      }
+      for (const it of done) zip.file(it.outName, it.gifBlob);
       const blob = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -539,50 +283,37 @@
       if (state.running || !state.items.length) return;
       state.running = true;
       updateButtons();
-
       const settings = getCurrentSettings();
-
       for (let i = 0; i < state.items.length; i++) {
         const it = state.items[i];
         summaryText.textContent = `변환 중 (${i + 1} / ${state.items.length}): ${it.file.name}`;
         await processSingleItem(it, settings);
         updateButtons();
       }
-
       state.running = false;
       updateSummaryAfterRun();
       updateButtons();
     });
 
     async function processSingleItem(it, settings) {
-      it.status = 'processing';
-      it.progress = 2;
-      it.message = '영상 메타데이터 분석 중...';
-      renderItem(it);
-      await yieldUI();
-
+      it.status = 'processing'; it.progress = 2; it.message = '영상 분석 중...';
+      renderItem(it); await yieldUI();
       try {
+        const t0 = performance.now();
         const result = await convertVideoSinglePass(it.file, settings, (pct, msg) => {
-          it.progress = pct;
-          it.message = msg;
-          renderItem(it);
+          it.progress = pct; it.message = msg; renderItem(it);
         });
         if (it.gifUrl) URL.revokeObjectURL(it.gifUrl);
         it.gifBlob = result.blob;
         it.gifUrl = URL.createObjectURL(result.blob);
         it.outName = it.file.name.replace(/\.[^/.]+$/, '') + '.gif';
-        it.width = result.width;
-        it.height = result.height;
-        it.frames = result.frames;
-        it.usedFps = result.usedFps;
+        it.width = result.width; it.height = result.height; it.frames = result.frames;
+        it.usedFps = result.usedFps; it.elapsedSec = ((performance.now() - t0) / 1000).toFixed(1);
         it.oversize = result.blob.size > MAX_BYTES;
         it.suggestedFps = Math.max(5, Math.min(30, Math.floor((result.usedFps || settings.fps) * 0.7)));
-        it.status = 'done';
-        it.progress = 100;
+        it.status = 'done'; it.progress = 100;
       } catch (err) {
-        console.error(err);
-        it.status = 'error';
-        it.message = err.message || '변환 실패';
+        it.status = 'error'; it.message = err.message || '변환 실패';
       }
       renderItem(it);
     }
@@ -590,20 +321,10 @@
     async function retryItemWithFps(it, newFps) {
       if (state.running) return;
       const fps = Math.max(1, Math.min(30, parseInt(newFps, 10) || 10));
-      state.running = true;
-      updateButtons();
+      state.running = true; updateButtons();
       summaryText.textContent = `개별 재변환 중 (${fps} FPS): ${it.file.name}`;
-
-      const settings = {
-        ...getCurrentSettings(),
-        frameMode: 'fps',
-        fps
-      };
-      await processSingleItem(it, settings);
-
-      state.running = false;
-      updateSummaryAfterRun();
-      updateButtons();
+      await processSingleItem(it, { ...getCurrentSettings(), frameMode: 'fps', fps });
+      state.running = false; updateSummaryAfterRun(); updateButtons();
     }
 
     function updateSummaryAfterRun() {
@@ -616,23 +337,12 @@
 
     function addFiles(fileList) {
       const files = Array.from(fileList).filter(f => f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(f.name));
-      if (!files.length) return;
       for (const file of files) {
         state.items.push({
-          id: Math.random().toString(36).slice(2),
-          file,
+          id: Math.random().toString(36).slice(2), file,
           outName: file.name.replace(/\.[^/.]+$/, '') + '.gif',
-          status: 'pending',
-          progress: 0,
-          message: `원본 ${(file.size / 1024 / 1024).toFixed(2)} MB`,
-          gifBlob: null,
-          gifUrl: null,
-          width: 0,
-          height: 0,
-          frames: 0,
-          usedFps: 15,
-          suggestedFps: 10,
-          oversize: false
+          status: 'pending', progress: 0, message: `원본 ${(file.size / 1024 / 1024).toFixed(2)} MB`,
+          gifBlob: null, gifUrl: null, width: 0, height: 0, frames: 0, usedFps: 15, suggestedFps: 10, oversize: false, elapsedSec: '0'
         });
       }
       render();
@@ -655,10 +365,8 @@
       grid.innerHTML = '';
       for (const it of state.items) {
         const card = document.createElement('div');
-        card.className = 'item';
-        card.id = `card-${it.id}`;
-        grid.appendChild(card);
-        renderItem(it);
+        card.className = 'item'; card.id = `card-${it.id}`;
+        grid.appendChild(card); renderItem(it);
       }
       updateButtons();
     }
@@ -667,19 +375,15 @@
       const card = document.getElementById(`card-${it.id}`);
       if (!card) return;
       card.classList.toggle('oversize', it.status === 'done' && it.oversize);
-
       const sizeMB = it.gifBlob ? (it.gifBlob.size / 1024 / 1024).toFixed(2) : null;
       let statusHtml = it.message;
       if (it.status === 'done') {
-        if (it.oversize) {
-          statusHtml = `<span class="tag-err">19MB 초과</span> · <b>${sizeMB} MB</b> · ${it.width}×${it.height} · ${it.frames}장 (${it.usedFps} FPS)`;
-        } else {
-          statusHtml = `<span class="tag-ok">완료</span> · <b>${sizeMB} MB</b> · ${it.width}×${it.height} · ${it.frames}장`;
-        }
+        statusHtml = it.oversize
+          ? `<span class="tag-err">19MB 초과</span> · <b>${sizeMB} MB</b> · ${it.width}×${it.height} · ${it.elapsedSec}초`
+          : `<span class="tag-ok">완료</span> · <b>${sizeMB} MB</b> · ${it.width}×${it.height} · ${it.elapsedSec}초`;
       } else if (it.status === 'error') {
         statusHtml = `<span class="tag-err">${it.message}</span>`;
       }
-
       const retryHtml = (it.status === 'done' && it.oversize) ? `
         <div class="retry-box">
           <label>이 파일만 몇 FPS로 다시 변환할까요?</label>
@@ -688,122 +392,81 @@
             <span style="font-size:0.78rem;color:#fca5a5;">FPS</span>
             <button class="btn-danger" data-action="retry" data-id="${it.id}" ${state.running ? 'disabled' : ''}>재변환</button>
           </div>
-        </div>
-      ` : '';
+        </div>` : '';
 
       card.innerHTML = `
-        <div class="thumb" data-id="${it.id}">
-          ${it.gifUrl
-            ? `<img src="${it.gifUrl}" alt="${it.outName}" />`
-            : `<div class="placeholder">${it.status === 'processing' ? '변환 중...' : '변환 후 미리보기'}</div>`}
-          ${(it.status === 'done' && it.oversize) ? `<div class="oversize-badge">19MB 초과</div>` : ''}
-        </div>
+        <div class="thumb">${it.gifUrl ? `<img src="${it.gifUrl}" alt="${it.outName}" />` : `<div class="placeholder">${it.status === 'processing' ? '변환 중...' : '변환 후 미리보기'}</div>`}${(it.status === 'done' && it.oversize) ? `<div class="oversize-badge">19MB 초과</div>` : ''}</div>
         <div class="item-body">
           <div class="item-name" title="${it.file.name}">${it.file.name}</div>
           <div class="item-meta">${statusHtml}</div>
           ${retryHtml}
           <div class="progress"><div style="width:${it.progress}%"></div></div>
           <div class="item-actions">
-            <button class="btn-secondary" data-action="preview" data-id="${it.id}" ${it.gifUrl ? '' : 'disabled'}>확대</button>
-            <button class="btn-primary" data-action="download" data-id="${it.id}" ${it.gifBlob ? '' : 'disabled'}>다운로드</button>
+            <button class="btn-secondary" data-action="preview" ${it.gifUrl ? '' : 'disabled'}>확대</button>
+            <button class="btn-primary" data-action="download" ${it.gifBlob ? '' : 'disabled'}>다운로드</button>
           </div>
-        </div>
-      `;
+        </div>`;
 
       const thumb = card.querySelector('.thumb');
       if (it.gifUrl) thumb.onclick = () => openModal(it);
       card.querySelector('[data-action="preview"]').onclick = () => openModal(it);
       card.querySelector('[data-action="download"]').onclick = () => {
         if (!it.gifBlob) return;
-        const a = document.createElement('a');
-        a.href = it.gifUrl;
-        a.download = it.outName;
-        a.click();
+        const a = document.createElement('a'); a.href = it.gifUrl; a.download = it.outName; a.click();
       };
       const retryBtn = card.querySelector('[data-action="retry"]');
-      if (retryBtn) {
-        retryBtn.onclick = () => {
-          const inp = card.querySelector(`[data-fps-input="${it.id}"]`);
-          retryItemWithFps(it, inp ? inp.value : it.suggestedFps);
-        };
-      }
+      if (retryBtn) retryBtn.onclick = () => retryItemWithFps(it, card.querySelector(`[data-fps-input="${it.id}"]`).value);
     }
 
     function openModal(it) {
       if (!it.gifUrl) return;
       modalImg.src = it.gifUrl;
-      const mb = (it.gifBlob.size / 1024 / 1024).toFixed(2);
-      modalInfo.textContent = `${it.outName} · ${it.width}×${it.height} · ${it.frames}프레임 · ${mb} MB`;
+      modalInfo.textContent = `${it.outName} · ${it.width}×${it.height} · ${it.frames}프레임 · ${(it.gifBlob.size / 1024 / 1024).toFixed(2)} MB`;
       modal.classList.add('open');
     }
 
     function loadVideo(file) {
       return new Promise((resolve, reject) => {
         const video = document.createElement('video');
-        video.muted = true;
-        video.playsInline = true;
-        video.preload = 'auto';
+        video.muted = true; video.playsInline = true; video.preload = 'auto';
         const url = URL.createObjectURL(file);
         video.src = url;
-        video.onloadedmetadata = () => {
-          resolve({ video, url, duration: video.duration, vw: video.videoWidth, vh: video.videoHeight });
-        };
-        video.onerror = () => {
-          URL.revokeObjectURL(url);
-          reject(new Error('영상을 읽을 수 없습니다 (코덱 확인 필요)'));
-        };
+        video.onloadedmetadata = () => resolve({ video, url, duration: video.duration, vw: video.videoWidth, vh: video.videoHeight });
+        video.onerror = () => { URL.revokeObjectURL(url); reject(new Error('영상을 읽을 수 없습니다')); };
       });
     }
 
     function seekVideo(video, time) {
       return new Promise((resolve, reject) => {
-        const onSeeked = () => {
-          video.removeEventListener('seeked', onSeeked);
-          video.removeEventListener('error', onError);
-          resolve();
-        };
-        const onError = () => {
-          video.removeEventListener('seeked', onSeeked);
-          video.removeEventListener('error', onError);
-          reject(new Error('프레임 탐색 실패'));
-        };
-        video.addEventListener('seeked', onSeeked);
-        video.addEventListener('error', onError);
+        const done = () => { cleanup(); resolve(); };
+        const fail = () => { cleanup(); reject(new Error('프레임 탐색 실패')); };
+        const cleanup = () => { video.removeEventListener('seeked', done); video.removeEventListener('error', fail); };
+        video.addEventListener('seeked', done); video.addEventListener('error', fail);
         video.currentTime = Math.min(Math.max(0, time), Math.max(0, video.duration - 0.001));
       });
     }
 
     function calcSize(vw, vh, maxWidth) {
-      if (!maxWidth || maxWidth <= 0 || vw <= maxWidth) {
-        return { w: Math.max(2, Math.round(vw)), h: Math.max(2, Math.round(vh)) };
-      }
+      if (!maxWidth || maxWidth <= 0 || vw <= maxWidth) return { w: Math.max(2, Math.round(vw)), h: Math.max(2, Math.round(vh)) };
       const scale = maxWidth / vw;
-      return {
-        w: Math.max(2, Math.round(vw * scale)),
-        h: Math.max(2, Math.round(vh * scale))
-      };
+      return { w: Math.max(2, Math.round(vw * scale)), h: Math.max(2, Math.round(vh * scale)) };
     }
 
     async function extractFrames(videoObj, targetCount, maxWidth, onProgress) {
       const { video, duration, vw, vh } = videoObj;
       const { w, h } = calcSize(vw, vh, maxWidth);
-      const canvas = document.createElement('canvas');
-      canvas.width = w;
-      canvas.height = h;
+      const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
       const frames = [];
       const count = Math.max(2, Math.min(targetCount, 180));
       const step = duration / count;
       const delayCs = Math.max(2, Math.round(step * 100));
-
       for (let i = 0; i < count; i++) {
         await seekVideo(video, i * step);
         ctx.drawImage(video, 0, 0, w, h);
-        const imgData = ctx.getImageData(0, 0, w, h);
-        frames.push({ data: new Uint8ClampedArray(imgData.data), delayCs });
-        if (i % 4 === 0 || i === count - 1) {
-          onProgress(Math.round(5 + (i + 1) / count * 35), `프레임 추출 중 (${i + 1}/${count})`);
+        frames.push({ data: new Uint8ClampedArray(ctx.getImageData(0, 0, w, h).data), delayCs });
+        if (i % 8 === 0 || i === count - 1) {
+          onProgress(Math.round(5 + (i + 1) / count * 30), `프레임 추출 중 (${i + 1}/${count})`);
           await yieldUI();
         }
       }
@@ -813,59 +476,34 @@
     async function convertVideoSinglePass(file, settings, onProgress) {
       const videoObj = await loadVideo(file);
       try {
-        const targetCount = settings.frameMode === 'fps'
-          ? Math.max(2, Math.round(videoObj.duration * settings.fps))
-          : settings.count;
-        const usedFps = settings.frameMode === 'fps'
-          ? settings.fps
-          : Math.max(1, Math.round(targetCount / Math.max(0.1, videoObj.duration)));
+        const targetCount = settings.frameMode === 'fps' ? Math.max(2, Math.round(videoObj.duration * settings.fps)) : settings.count;
+        const usedFps = settings.frameMode === 'fps' ? settings.fps : Math.max(1, Math.round(targetCount / Math.max(0.1, videoObj.duration)));
         const maxW = settings.maxWidth > 0 ? Math.min(settings.maxWidth, videoObj.vw) : videoObj.vw;
 
         const extracted = await extractFrames(videoObj, targetCount, maxW, onProgress);
+        onProgress(38, '2-Pass 공통 팔레트 & LUT 생성 중...'); await yieldUI();
+        const palette = buildGlobalPaletteAndLut(extracted.frames, extracted.w, extracted.h, settings.colors);
 
-        onProgress(45, `2-Pass 공통 팔레트 생성 중 (${settings.colors}색)...`);
-        await yieldUI();
-        const palette = buildGlobalPalette(extracted.frames, extracted.w, extracted.h, settings.colors);
-
-        const blob = await encodeGif2Pass(
-          extracted.frames,
-          extracted.w,
-          extracted.h,
-          palette,
-          settings.dither,
-          async (p, m) => {
-            onProgress(50 + Math.round(p * 0.49), m);
-            await yieldUI();
-          }
-        );
-
-        return {
-          blob,
-          width: extracted.w,
-          height: extracted.h,
-          frames: extracted.frames.length,
-          usedFps
-        };
+        const blob = await encodeGifFast(extracted.frames, extracted.w, extracted.h, palette, settings.dither, async (p, m) => {
+          onProgress(42 + Math.round(p * 0.57), m);
+          await yieldUI();
+        });
+        return { blob, width: extracted.w, height: extracted.h, frames: extracted.frames.length, usedFps };
       } finally {
         URL.revokeObjectURL(videoObj.url);
       }
     }
 
-    function buildGlobalPalette(frames, w, h, maxColors) {
+    function buildGlobalPaletteAndLut(frames, w, h, maxColors) {
       const target = Math.max(16, Math.min(255, maxColors - 1));
       const pixels = [];
       const totalPx = w * h;
       const frameStep = Math.max(1, Math.floor(frames.length / 8));
-      const pxStep = Math.max(1, Math.floor(totalPx / 12000));
-
+      const pxStep = Math.max(1, Math.floor(totalPx / 10000));
       for (let fi = 0; fi < frames.length; fi += frameStep) {
         const d = frames[fi].data;
-        for (let p = 0; p < totalPx; p += pxStep) {
-          const i = p * 4;
-          pixels.push([d[i], d[i + 1], d[i + 2]]);
-        }
+        for (let p = 0; p < totalPx; p += pxStep) { const i = p * 4; pixels.push([d[i], d[i + 1], d[i + 2]]); }
       }
-
       let boxes = [{ pixels }];
       while (boxes.length < target) {
         let bestIdx = -1, bestScore = -1, bestChan = 0;
@@ -873,8 +511,7 @@
           const b = boxes[i];
           if (b.pixels.length < 2) continue;
           let minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
-          for (let j = 0; j < b.pixels.length; j++) {
-            const c = b.pixels[j];
+          for (const c of b.pixels) {
             if (c[0] < minR) minR = c[0]; if (c[0] > maxR) maxR = c[0];
             if (c[1] < minG) minG = c[1]; if (c[1] > maxG) maxG = c[1];
             if (c[2] < minB) minB = c[2]; if (c[2] > maxB) maxB = c[2];
@@ -882,145 +519,107 @@
           const rR = maxR - minR, rG = maxG - minG, rB = maxB - minB;
           const range = Math.max(rR, rG, rB);
           const score = range * Math.sqrt(b.pixels.length);
-          if (score > bestScore) {
-            bestScore = score;
-            bestIdx = i;
-            bestChan = range === rR ? 0 : (range === rG ? 1 : 2);
-          }
+          if (score > bestScore) { bestScore = score; bestIdx = i; bestChan = range === rR ? 0 : (range === rG ? 1 : 2); }
         }
         if (bestIdx === -1) break;
         const box = boxes.splice(bestIdx, 1)[0];
         box.pixels.sort((a, b) => a[bestChan] - b[bestChan]);
         const mid = box.pixels.length >> 1;
-        boxes.push({ pixels: box.pixels.slice(0, mid) });
-        boxes.push({ pixels: box.pixels.slice(mid) });
+        boxes.push({ pixels: box.pixels.slice(0, mid) }, { pixels: box.pixels.slice(mid) });
       }
-
-      const palette = [];
-      for (const b of boxes) {
-        if (!b.pixels.length) continue;
+      const palette = boxes.filter(b => b.pixels.length).map(b => {
         let sr = 0, sg = 0, sb = 0;
-        for (let j = 0; j < b.pixels.length; j++) {
-          sr += b.pixels[j][0]; sg += b.pixels[j][1]; sb += b.pixels[j][2];
-        }
-        const n = b.pixels.length;
-        palette.push([Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)]);
-      }
-
-      const transparentIndex = palette.length;
+        for (const c of b.pixels) { sr += c[0]; sg += c[1]; sb += c[2]; }
+        return [Math.round(sr / b.pixels.length), Math.round(sg / b.pixels.length), Math.round(sb / b.pixels.length)];
+      });
+      const validCount = palette.length;
+      const transparentIndex = Math.min(255, validCount);
       while (palette.length < 256) palette.push([0, 0, 0]);
-      return { colors: palette, validCount: transparentIndex, transparentIndex: Math.min(255, transparentIndex) };
-    }
 
-    function nearestColorIndex(r, g, b, palette, validCount) {
-      let best = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i < validCount; i++) {
-        const p = palette[i];
-        const dr = r - p[0], dg = g - p[1], db = b - p[2];
-        const dist = dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114;
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = i;
-          if (dist === 0) break;
-        }
-      }
-      return best;
-    }
-
-    function mapFrameToIndices(rgba, w, h, paletteInfo, ditherMode) {
-      const { colors, validCount } = paletteInfo;
-      const out = new Uint8Array(w * h);
-
-      if (ditherMode === 'fs_weak' || ditherMode === 'fs_strong') {
-        const strength = ditherMode === 'fs_weak' ? 0.45 : 0.9;
-        const buf = new Float32Array(w * h * 3);
-        for (let i = 0, p = 0; i < w * h; i++, p += 4) {
-          buf[i * 3] = rgba[p]; buf[i * 3 + 1] = rgba[p + 1]; buf[i * 3 + 2] = rgba[p + 2];
-        }
-        for (let y = 0; y < h; y++) {
-          for (let x = 0; x < w; x++) {
-            const idx = y * w + x;
-            const bi = idx * 3;
-            const r = Math.min(255, Math.max(0, buf[bi]));
-            const g = Math.min(255, Math.max(0, buf[bi + 1]));
-            const b = Math.min(255, Math.max(0, buf[bi + 2]));
-            const ci = nearestColorIndex(r, g, b, colors, validCount);
-            out[idx] = ci;
-            const er = (r - colors[ci][0]) * strength;
-            const eg = (g - colors[ci][1]) * strength;
-            const eb = (b - colors[ci][2]) * strength;
-            if (x + 1 < w) {
-              const ni = bi + 3;
-              buf[ni] += er * 0.4375; buf[ni + 1] += eg * 0.4375; buf[ni + 2] += eb * 0.4375;
+      const lut = new Uint8Array(LUT_SIZE * LUT_SIZE * LUT_SIZE);
+      for (let r = 0; r < LUT_SIZE; r++) {
+        const rr = (r << LUT_SHIFT) + (1 << (LUT_SHIFT - 1));
+        for (let g = 0; g < LUT_SIZE; g++) {
+          const gg = (g << LUT_SHIFT) + (1 << (LUT_SHIFT - 1));
+          for (let b = 0; b < LUT_SIZE; b++) {
+            const bb = (b << LUT_SHIFT) + (1 << (LUT_SHIFT - 1));
+            let best = 0, bestDist = Infinity;
+            for (let i = 0; i < validCount; i++) {
+              const p = palette[i];
+              const dr = rr - p[0], dg = gg - p[1], db = bb - p[2];
+              const dist = dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114;
+              if (dist < bestDist) { bestDist = dist; best = i; }
             }
-            if (y + 1 < h) {
-              if (x > 0) {
-                const ni = (idx + w - 1) * 3;
-                buf[ni] += er * 0.1875; buf[ni + 1] += eg * 0.1875; buf[ni + 2] += eb * 0.1875;
-              }
-              const ni2 = (idx + w) * 3;
-              buf[ni2] += er * 0.3125; buf[ni2 + 1] += eg * 0.3125; buf[ni2 + 2] += eb * 0.3125;
-              if (x + 1 < w) {
-                const ni3 = (idx + w + 1) * 3;
-                buf[ni3] += er * 0.0625; buf[ni3 + 1] += eg * 0.0625; buf[ni3 + 2] += eb * 0.0625;
-              }
-            }
+            lut[(r << (LUT_BITS * 2)) | (g << LUT_BITS) | b] = best;
           }
         }
-      } else if (ditherMode === 'bayer') {
-        const spread = 14;
+      }
+      return { colors: palette, validCount, transparentIndex, lut };
+    }
+
+    function lutLookup(r, g, b, lut) {
+      return lut[((r >> LUT_SHIFT) << (LUT_BITS * 2)) | ((g >> LUT_SHIFT) << LUT_BITS) | (b >> LUT_SHIFT)];
+    }
+
+    function mapFrameFast(rgba, w, h, paletteInfo, ditherMode) {
+      const { colors, lut } = paletteInfo;
+      const out = new Uint8Array(w * h);
+      if (ditherMode === 'bayer') {
         for (let y = 0; y < h; y++) {
-          const row = BAYER_4X4[y & 3];
+          const row = BAYER_4X4[y & 3], yw = y * w;
           for (let x = 0; x < w; x++) {
-            const idx = y * w + x;
-            const p = idx * 4;
-            const bias = ((row[x & 3] / 16) - 0.5) * spread;
-            const r = Math.min(255, Math.max(0, rgba[p] + bias));
-            const g = Math.min(255, Math.max(0, rgba[p + 1] + bias));
-            const b = Math.min(255, Math.max(0, rgba[p + 2] + bias));
-            out[idx] = nearestColorIndex(r, g, b, colors, validCount);
+            const idx = yw + x, p = idx * 4;
+            const bias = ((row[x & 3] / 16) - 0.5) * 14;
+            out[idx] = lutLookup(
+              Math.min(255, Math.max(0, rgba[p] + bias)),
+              Math.min(255, Math.max(0, rgba[p + 1] + bias)),
+              Math.min(255, Math.max(0, rgba[p + 2] + bias)),
+              lut
+            );
+          }
+        }
+      } else if (ditherMode === 'fs_weak' || ditherMode === 'fs_strong') {
+        const strength = ditherMode === 'fs_weak' ? 0.45 : 0.9;
+        const buf = new Float32Array(w * h * 3);
+        for (let i = 0, p = 0; i < w * h; i++, p += 4) { buf[i * 3] = rgba[p]; buf[i * 3 + 1] = rgba[p + 1]; buf[i * 3 + 2] = rgba[p + 2]; }
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = y * w + x, bi = idx * 3;
+            const r = Math.min(255, Math.max(0, buf[bi])), g = Math.min(255, Math.max(0, buf[bi + 1])), b = Math.min(255, Math.max(0, buf[bi + 2]));
+            const ci = lutLookup(r, g, b, lut);
+            out[idx] = ci;
+            const er = (r - colors[ci][0]) * strength, eg = (g - colors[ci][1]) * strength, eb = (b - colors[ci][2]) * strength;
+            if (x + 1 < w) { buf[bi + 3] += er * 0.4375; buf[bi + 4] += eg * 0.4375; buf[bi + 5] += eb * 0.4375; }
+            if (y + 1 < h) {
+              if (x > 0) { const ni = (idx + w - 1) * 3; buf[ni] += er * 0.1875; buf[ni + 1] += eg * 0.1875; buf[ni + 2] += eb * 0.1875; }
+              const ni2 = (idx + w) * 3; buf[ni2] += er * 0.3125; buf[ni2 + 1] += eg * 0.3125; buf[ni2 + 2] += eb * 0.3125;
+              if (x + 1 < w) { const ni3 = (idx + w + 1) * 3; buf[ni3] += er * 0.0625; buf[ni3 + 1] += eg * 0.0625; buf[ni3 + 2] += eb * 0.0625; }
+            }
           }
         }
       } else {
-        for (let i = 0, p = 0; i < w * h; i++, p += 4) {
-          out[i] = nearestColorIndex(rgba[p], rgba[p + 1], rgba[p + 2], colors, validCount);
-        }
+        for (let i = 0, p = 0; i < w * h; i++, p += 4) out[i] = lutLookup(rgba[p], rgba[p + 1], rgba[p + 2], lut);
       }
       return out;
     }
 
-    async function encodeGif2Pass(frames, w, h, paletteInfo, ditherMode, onProgress) {
+    async function encodeGifFast(frames, w, h, paletteInfo, ditherMode, onProgress) {
       const bytes = [];
       const writeByte = (v) => bytes.push(v & 0xff);
-      const writeShort = (v) => { bytes.push(v & 0xff, (v >> 8) & 0xff); };
+      const writeShort = (v) => bytes.push(v & 0xff, (v >> 8) & 0xff);
       const writeStr = (s) => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
 
-      writeStr('GIF89a');
-      writeShort(w);
-      writeShort(h);
-      writeByte(0xF7);
-      writeByte(0);
-      writeByte(0);
-
-      for (let i = 0; i < 256; i++) {
-        const c = paletteInfo.colors[i];
-        writeByte(c[0]); writeByte(c[1]); writeByte(c[2]);
-      }
-
-      writeByte(0x21); writeByte(0xFF); writeByte(11);
-      writeStr('NETSCAPE2.0');
-      writeByte(3); writeByte(1); writeShort(0); writeByte(0);
+      writeStr('GIF89a'); writeShort(w); writeShort(h); writeByte(0xF7); writeByte(0); writeByte(0);
+      for (let i = 0; i < 256; i++) { const c = paletteInfo.colors[i]; writeByte(c[0]); writeByte(c[1]); writeByte(c[2]); }
+      writeByte(0x21); writeByte(0xFF); writeByte(11); writeStr('NETSCAPE2.0'); writeByte(3); writeByte(1); writeShort(0); writeByte(0);
 
       let prevIdx = null;
       const tIdx = paletteInfo.transparentIndex;
+      const dict = new Int32Array(1 << 20);
 
       for (let fi = 0; fi < frames.length; fi++) {
-        const curIdx = mapFrameToIndices(frames[fi].data, w, h, paletteInfo, ditherMode);
-        const delayCs = frames[fi].delayCs;
-
-        let x0 = 0, y0 = 0, fw = w, fh = h, useTrans = false;
-        let subPixels = curIdx;
+        const curIdx = mapFrameFast(frames[fi].data, w, h, paletteInfo, ditherMode);
+        let x0 = 0, y0 = 0, fw = w, fh = h, useTrans = false, subPixels = curIdx;
 
         if (prevIdx) {
           let minX = w, minY = h, maxX = -1, maxY = -1;
@@ -1028,45 +627,28 @@
             const row = y * w;
             for (let x = 0; x < w; x++) {
               if (curIdx[row + x] !== prevIdx[row + x]) {
-                if (x < minX) minX = x;
-                if (x > maxX) maxX = x;
-                if (y < minY) minY = y;
-                if (y > maxY) maxY = y;
+                if (x < minX) minX = x; if (x > maxX) maxX = x;
+                if (y < minY) minY = y; if (y > maxY) maxY = y;
               }
             }
           }
           if (maxX === -1) {
-            x0 = 0; y0 = 0; fw = 1; fh = 1; useTrans = true;
-            subPixels = new Uint8Array([tIdx]);
+            x0 = 0; y0 = 0; fw = 1; fh = 1; useTrans = true; subPixels = new Uint8Array([tIdx]);
           } else {
-            x0 = minX; y0 = minY;
-            fw = maxX - minX + 1;
-            fh = maxY - minY + 1;
-            useTrans = true;
+            x0 = minX; y0 = minY; fw = maxX - minX + 1; fh = maxY - minY + 1; useTrans = true;
             subPixels = new Uint8Array(fw * fh);
             for (let y = 0; y < fh; y++) {
-              const srcRow = (y0 + y) * w + x0;
-              const dstRow = y * fw;
-              for (let x = 0; x < fw; x++) {
-                const c = curIdx[srcRow + x];
-                subPixels[dstRow + x] = (c === prevIdx[srcRow + x]) ? tIdx : c;
-              }
+              const srcRow = (y0 + y) * w + x0, dstRow = y * fw;
+              for (let x = 0; x < fw; x++) { const c = curIdx[srcRow + x]; subPixels[dstRow + x] = c === prevIdx[srcRow + x] ? tIdx : c; }
             }
           }
         }
 
-        writeByte(0x21); writeByte(0xF9); writeByte(4);
-        writeByte(useTrans ? 0x05 : 0x04);
-        writeShort(delayCs);
-        writeByte(useTrans ? tIdx : 0);
-        writeByte(0);
+        writeByte(0x21); writeByte(0xF9); writeByte(4); writeByte(useTrans ? 0x05 : 0x04);
+        writeShort(frames[fi].delayCs); writeByte(useTrans ? tIdx : 0); writeByte(0);
+        writeByte(0x2C); writeShort(x0); writeShort(y0); writeShort(fw); writeShort(fh); writeByte(0);
 
-        writeByte(0x2C);
-        writeShort(x0); writeShort(y0);
-        writeShort(fw); writeShort(fh);
-        writeByte(0);
-
-        const lzwData = lzwEncode(subPixels, 8);
+        const lzwData = lzwEncodeWithDict(subPixels, 8, dict);
         writeByte(8);
         let pos = 0;
         while (pos < lzwData.length) {
@@ -1076,76 +658,40 @@
           pos += chunk;
         }
         writeByte(0);
-
         prevIdx = curIdx;
-        if (fi % 3 === 0 || fi === frames.length - 1) {
+
+        if (fi % 12 === 0 || fi === frames.length - 1) {
           await onProgress(Math.round((fi + 1) / frames.length * 100), `GIF 인코딩 중 (${fi + 1}/${frames.length})`);
         }
       }
-
       writeByte(0x3B);
       return new Blob([new Uint8Array(bytes)], { type: 'image/gif' });
     }
 
-    function lzwEncode(pixels, minCodeSize) {
-      const clearCode = 1 << minCodeSize;
-      const eoiCode = clearCode + 1;
-      let codeSize = minCodeSize + 1;
-      let nextCode = eoiCode + 1;
-      const MAX_CODE = 4096;
-
-      let dict = new Int32Array(1 << 20);
+    function lzwEncodeWithDict(pixels, minCodeSize, dict) {
+      const clearCode = 1 << minCodeSize, eoiCode = clearCode + 1, MAX_CODE = 4096;
+      let codeSize = minCodeSize + 1, nextCode = eoiCode + 1;
       dict.fill(-1);
       const out = [];
-      let curByte = 0;
-      let curBit = 0;
-
+      let curByte = 0, curBit = 0;
       const emit = (code) => {
-        curByte |= code << curBit;
-        curBit += codeSize;
-        while (curBit >= 8) {
-          out.push(curByte & 0xff);
-          curByte >>= 8;
-          curBit -= 8;
-        }
+        curByte |= code << curBit; curBit += codeSize;
+        while (curBit >= 8) { out.push(curByte & 0xff); curByte >>= 8; curBit -= 8; }
       };
-
-      const reset = () => {
-        dict.fill(-1);
-        codeSize = minCodeSize + 1;
-        nextCode = eoiCode + 1;
-      };
-
       emit(clearCode);
-      if (!pixels.length) {
-        emit(eoiCode);
-        if (curBit > 0) out.push(curByte & 0xff);
-        return out;
-      }
-
+      if (!pixels.length) { emit(eoiCode); if (curBit > 0) out.push(curByte & 0xff); return out; }
       let prefix = pixels[0];
       for (let i = 1; i < pixels.length; i++) {
-        const k = pixels[i];
-        const key = (prefix << 8) | k;
-        const val = dict[key];
-        if (val !== -1) {
-          prefix = val;
-        } else {
+        const k = pixels[i], key = (prefix << 8) | k, val = dict[key];
+        if (val !== -1) prefix = val;
+        else {
           emit(prefix);
-          if (nextCode < MAX_CODE) {
-            dict[key] = nextCode++;
-            if (nextCode > (1 << codeSize) && codeSize < 12) {
-              codeSize++;
-            }
-          } else {
-            emit(clearCode);
-            reset();
-          }
+          if (nextCode < MAX_CODE) { dict[key] = nextCode++; if (nextCode > (1 << codeSize) && codeSize < 12) codeSize++; }
+          else { emit(clearCode); dict.fill(-1); codeSize = minCodeSize + 1; nextCode = eoiCode + 1; }
           prefix = k;
         }
       }
-      emit(prefix);
-      emit(eoiCode);
+      emit(prefix); emit(eoiCode);
       if (curBit > 0) out.push(curByte & 0xff);
       return out;
     }
