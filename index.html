@@ -9,7 +9,6 @@
     :root {
       --bg: #0f1115;
       --card: #171a21;
-      --card-hover: #1e222b;
       --border: #2a2f3a;
       --text: #eef1f6;
       --muted: #98a2b3;
@@ -18,6 +17,7 @@
       --ok: #2ecc71;
       --warn: #f59e0b;
       --err: #ef4444;
+      --err-bg: rgba(239, 68, 68, 0.12);
     }
     * { box-sizing: border-box; }
     body {
@@ -32,9 +32,7 @@
       margin: 0 auto;
       padding: 28px 18px 60px;
     }
-    header {
-      margin-bottom: 22px;
-    }
+    header { margin-bottom: 22px; }
     header h1 {
       margin: 0 0 6px;
       font-size: 1.55rem;
@@ -147,28 +145,18 @@
       opacity: 0.45;
       cursor: not-allowed;
     }
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-    }
-    .btn-primary:hover:not(:disabled) {
-      background: var(--accent-hover);
-    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
     .btn-secondary {
       background: #252b37;
       color: var(--text);
       border: 1px solid var(--border);
     }
-    .btn-secondary:hover:not(:disabled) {
-      background: #2f3646;
-    }
-    .btn-ok {
-      background: #1f8a4c;
-      color: #fff;
-    }
-    .btn-ok:hover:not(:disabled) {
-      background: #19743f;
-    }
+    .btn-secondary:hover:not(:disabled) { background: #2f3646; }
+    .btn-ok { background: #1f8a4c; color: #fff; }
+    .btn-ok:hover:not(:disabled) { background: #19743f; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover:not(:disabled) { background: #b91c1c; }
     .hint {
       color: var(--muted);
       font-size: 0.82rem;
@@ -196,6 +184,11 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .item.oversize {
+      border: 2px solid var(--err);
+      background: #1c1215;
     }
     .thumb {
       aspect-ratio: 16 / 10;
@@ -219,6 +212,18 @@
       padding: 12px;
       text-align: center;
     }
+    .oversize-badge {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: var(--err);
+      color: #fff;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
     .item-body {
       padding: 12px;
       display: flex;
@@ -238,6 +243,39 @@
       color: var(--muted);
       min-height: 36px;
     }
+    .retry-box {
+      background: var(--err-bg);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .retry-box label {
+      font-size: 0.76rem;
+      color: #fca5a5;
+      font-weight: 600;
+    }
+    .retry-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .retry-row input[type="number"] {
+      width: 72px;
+      background: #101319;
+      color: var(--text);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.85rem;
+    }
+    .retry-row button {
+      flex: 1;
+      padding: 6px 8px;
+      font-size: 0.8rem;
+    }
     .progress {
       height: 6px;
       background: #232834;
@@ -248,7 +286,10 @@
       height: 100%;
       width: 0%;
       background: var(--accent);
-      transition: width 0.15s ease;
+      transition: width 0.12s ease;
+    }
+    .item.oversize .progress > div {
+      background: var(--err);
     }
     .item-actions {
       display: flex;
@@ -262,7 +303,7 @@
     }
     .tag-ok { color: var(--ok); }
     .tag-warn { color: var(--warn); }
-    .tag-err { color: var(--err); }
+    .tag-err { color: var(--err); font-weight: 600; }
     .modal {
       position: fixed;
       inset: 0;
@@ -306,7 +347,7 @@
   <div class="container">
     <header>
       <h1>MP4 → 고화질 GIF 일괄 변환기 <span class="badge">2-Pass 공통 팔레트</span></h1>
-      <p>원본 비율을 그대로 유지하며 배경 깜빡임(울렁임)을 줄이고, 모든 결과물을 19MB 이하로 자동 최적화합니다. 100% 브라우저 로컬 처리.</p>
+      <p>원본 비율 유지 · 배경 깜빡임 감소 · 자동 재압축 없이 빠르게 1회 변환하고, 19MB 초과 파일만 빨간색으로 표시해 원하는 FPS로 바로 재변환합니다.</p>
     </header>
 
     <div class="panel">
@@ -376,7 +417,7 @@
         <button id="convertBtn" class="btn-primary" disabled>전체 GIF 변환 시작</button>
         <button id="downloadAllBtn" class="btn-ok" disabled>전체 ZIP 다운로드</button>
         <button id="clearBtn" class="btn-secondary" disabled>목록 비우기</button>
-        <span class="hint">제한 기준: 파일당 최대 19.0 MB 자동 최적화</span>
+        <span class="hint">19MB 초과 시 자동 재시도 안 함 → 빨간 표시 후 개별 FPS 재변환</span>
       </div>
     </div>
 
@@ -413,6 +454,8 @@
     };
 
     const $ = (id) => document.getElementById(id);
+    const yieldUI = () => new Promise((r) => setTimeout(r, 0));
+
     const dropzone = $('dropzone');
     const fileInput = $('fileInput');
     const frameMode = $('frameMode');
@@ -425,7 +468,6 @@
     const clearBtn = $('clearBtn');
     const grid = $('grid');
     const summaryText = $('summaryText');
-    const detailText = $('detailText');
     const modal = $('modal');
     const modalImg = $('modalImg');
     const modalInfo = $('modalInfo');
@@ -482,12 +524,8 @@
       setTimeout(() => URL.revokeObjectURL(url), 3000);
     });
 
-    convertBtn.addEventListener('click', async () => {
-      if (state.running || !state.items.length) return;
-      state.running = true;
-      updateButtons();
-
-      const settings = {
+    function getCurrentSettings() {
+      return {
         frameMode: frameMode.value,
         fps: parseInt(fpsRange.value, 10),
         count: parseInt(countRange.value, 10),
@@ -495,45 +533,86 @@
         dither: $('ditherMode').value,
         colors: parseInt($('colorCount').value, 10)
       };
+    }
+
+    convertBtn.addEventListener('click', async () => {
+      if (state.running || !state.items.length) return;
+      state.running = true;
+      updateButtons();
+
+      const settings = getCurrentSettings();
 
       for (let i = 0; i < state.items.length; i++) {
         const it = state.items[i];
-        it.status = 'processing';
-        it.progress = 2;
-        it.message = '영상 메타데이터 분석 중...';
-        renderItem(it);
         summaryText.textContent = `변환 중 (${i + 1} / ${state.items.length}): ${it.file.name}`;
-
-        try {
-          const result = await convertVideoWithOptimization(it.file, settings, (pct, msg) => {
-            it.progress = pct;
-            it.message = msg;
-            renderItem(it);
-          });
-          if (it.gifUrl) URL.revokeObjectURL(it.gifUrl);
-          it.gifBlob = result.blob;
-          it.gifUrl = URL.createObjectURL(result.blob);
-          it.outName = it.file.name.replace(/\.[^/.]+$/, '') + '.gif';
-          it.width = result.width;
-          it.height = result.height;
-          it.frames = result.frames;
-          it.note = result.note;
-          it.status = 'done';
-          it.progress = 100;
-        } catch (err) {
-          console.error(err);
-          it.status = 'error';
-          it.message = err.message || '변환 실패';
-        }
-        renderItem(it);
+        await processSingleItem(it, settings);
         updateButtons();
       }
 
       state.running = false;
-      const doneCount = state.items.filter(x => x.status === 'done').length;
-      summaryText.textContent = `완료: ${doneCount} / ${state.items.length}개`;
+      updateSummaryAfterRun();
       updateButtons();
     });
+
+    async function processSingleItem(it, settings) {
+      it.status = 'processing';
+      it.progress = 2;
+      it.message = '영상 메타데이터 분석 중...';
+      renderItem(it);
+      await yieldUI();
+
+      try {
+        const result = await convertVideoSinglePass(it.file, settings, (pct, msg) => {
+          it.progress = pct;
+          it.message = msg;
+          renderItem(it);
+        });
+        if (it.gifUrl) URL.revokeObjectURL(it.gifUrl);
+        it.gifBlob = result.blob;
+        it.gifUrl = URL.createObjectURL(result.blob);
+        it.outName = it.file.name.replace(/\.[^/.]+$/, '') + '.gif';
+        it.width = result.width;
+        it.height = result.height;
+        it.frames = result.frames;
+        it.usedFps = result.usedFps;
+        it.oversize = result.blob.size > MAX_BYTES;
+        it.suggestedFps = Math.max(5, Math.min(30, Math.floor((result.usedFps || settings.fps) * 0.7)));
+        it.status = 'done';
+        it.progress = 100;
+      } catch (err) {
+        console.error(err);
+        it.status = 'error';
+        it.message = err.message || '변환 실패';
+      }
+      renderItem(it);
+    }
+
+    async function retryItemWithFps(it, newFps) {
+      if (state.running) return;
+      const fps = Math.max(1, Math.min(30, parseInt(newFps, 10) || 10));
+      state.running = true;
+      updateButtons();
+      summaryText.textContent = `개별 재변환 중 (${fps} FPS): ${it.file.name}`;
+
+      const settings = {
+        ...getCurrentSettings(),
+        frameMode: 'fps',
+        fps
+      };
+      await processSingleItem(it, settings);
+
+      state.running = false;
+      updateSummaryAfterRun();
+      updateButtons();
+    }
+
+    function updateSummaryAfterRun() {
+      const doneCount = state.items.filter(x => x.status === 'done').length;
+      const overCount = state.items.filter(x => x.status === 'done' && x.oversize).length;
+      summaryText.textContent = overCount > 0
+        ? `완료: ${doneCount}/${state.items.length}개 · 19MB 초과 ${overCount}개 (빨간 카드에서 FPS 변경 후 재변환)`
+        : `완료: ${doneCount}/${state.items.length}개 (모두 19MB 이하)`;
+    }
 
     function addFiles(fileList) {
       const files = Array.from(fileList).filter(f => f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(f.name));
@@ -551,7 +630,9 @@
           width: 0,
           height: 0,
           frames: 0,
-          note: ''
+          usedFps: 15,
+          suggestedFps: 10,
+          oversize: false
         });
       }
       render();
@@ -563,7 +644,7 @@
       convertBtn.disabled = !hasItems || state.running;
       clearBtn.disabled = !hasItems || state.running;
       downloadAllBtn.disabled = !hasDone || state.running;
-      if (!state.running && hasItems) {
+      if (!state.running && hasItems && state.items.every(it => it.status === 'pending')) {
         summaryText.textContent = `총 ${state.items.length}개 파일 준비됨`;
       } else if (!hasItems) {
         summaryText.textContent = '대기 중인 파일 없음';
@@ -585,24 +666,42 @@
     function renderItem(it) {
       const card = document.getElementById(`card-${it.id}`);
       if (!card) return;
+      card.classList.toggle('oversize', it.status === 'done' && it.oversize);
+
       const sizeMB = it.gifBlob ? (it.gifBlob.size / 1024 / 1024).toFixed(2) : null;
       let statusHtml = it.message;
       if (it.status === 'done') {
-        statusHtml = `<span class="tag-ok">완료</span> · <b>${sizeMB} MB</b> · ${it.width}×${it.height} · ${it.frames}프레임` +
-          (it.note ? `<br><span class="tag-warn">${it.note}</span>` : '');
+        if (it.oversize) {
+          statusHtml = `<span class="tag-err">19MB 초과</span> · <b>${sizeMB} MB</b> · ${it.width}×${it.height} · ${it.frames}장 (${it.usedFps} FPS)`;
+        } else {
+          statusHtml = `<span class="tag-ok">완료</span> · <b>${sizeMB} MB</b> · ${it.width}×${it.height} · ${it.frames}장`;
+        }
       } else if (it.status === 'error') {
         statusHtml = `<span class="tag-err">${it.message}</span>`;
       }
+
+      const retryHtml = (it.status === 'done' && it.oversize) ? `
+        <div class="retry-box">
+          <label>이 파일만 몇 FPS로 다시 변환할까요?</label>
+          <div class="retry-row">
+            <input type="number" min="1" max="30" value="${it.suggestedFps}" data-fps-input="${it.id}" />
+            <span style="font-size:0.78rem;color:#fca5a5;">FPS</span>
+            <button class="btn-danger" data-action="retry" data-id="${it.id}" ${state.running ? 'disabled' : ''}>재변환</button>
+          </div>
+        </div>
+      ` : '';
 
       card.innerHTML = `
         <div class="thumb" data-id="${it.id}">
           ${it.gifUrl
             ? `<img src="${it.gifUrl}" alt="${it.outName}" />`
             : `<div class="placeholder">${it.status === 'processing' ? '변환 중...' : '변환 후 미리보기'}</div>`}
+          ${(it.status === 'done' && it.oversize) ? `<div class="oversize-badge">19MB 초과</div>` : ''}
         </div>
         <div class="item-body">
           <div class="item-name" title="${it.file.name}">${it.file.name}</div>
           <div class="item-meta">${statusHtml}</div>
+          ${retryHtml}
           <div class="progress"><div style="width:${it.progress}%"></div></div>
           <div class="item-actions">
             <button class="btn-secondary" data-action="preview" data-id="${it.id}" ${it.gifUrl ? '' : 'disabled'}>확대</button>
@@ -612,9 +711,7 @@
       `;
 
       const thumb = card.querySelector('.thumb');
-      if (it.gifUrl) {
-        thumb.onclick = () => openModal(it);
-      }
+      if (it.gifUrl) thumb.onclick = () => openModal(it);
       card.querySelector('[data-action="preview"]').onclick = () => openModal(it);
       card.querySelector('[data-action="download"]').onclick = () => {
         if (!it.gifBlob) return;
@@ -623,6 +720,13 @@
         a.download = it.outName;
         a.click();
       };
+      const retryBtn = card.querySelector('[data-action="retry"]');
+      if (retryBtn) {
+        retryBtn.onclick = () => {
+          const inp = card.querySelector(`[data-fps-input="${it.id}"]`);
+          retryItemWithFps(it, inp ? inp.value : it.suggestedFps);
+        };
+      }
     }
 
     function openModal(it) {
@@ -691,88 +795,68 @@
       const frames = [];
       const count = Math.max(2, Math.min(targetCount, 180));
       const step = duration / count;
-      const delayCs = Math.max(2, Math.round((step) * 100));
+      const delayCs = Math.max(2, Math.round(step * 100));
 
       for (let i = 0; i < count; i++) {
-        const t = i * step;
-        await seekVideo(video, t);
+        await seekVideo(video, i * step);
         ctx.drawImage(video, 0, 0, w, h);
         const imgData = ctx.getImageData(0, 0, w, h);
         frames.push({ data: new Uint8ClampedArray(imgData.data), delayCs });
-        onProgress(Math.round(5 + (i + 1) / count * 35), `프레임 추출 중 (${i + 1}/${count})`);
+        if (i % 4 === 0 || i === count - 1) {
+          onProgress(Math.round(5 + (i + 1) / count * 35), `프레임 추출 중 (${i + 1}/${count})`);
+          await yieldUI();
+        }
       }
       return { w, h, frames };
     }
 
-    async function convertVideoWithOptimization(file, settings, onProgress) {
+    async function convertVideoSinglePass(file, settings, onProgress) {
       const videoObj = await loadVideo(file);
       try {
-        const baseFrames = settings.frameMode === 'fps'
+        const targetCount = settings.frameMode === 'fps'
           ? Math.max(2, Math.round(videoObj.duration * settings.fps))
           : settings.count;
+        const usedFps = settings.frameMode === 'fps'
+          ? settings.fps
+          : Math.max(1, Math.round(targetCount / Math.max(0.1, videoObj.duration)));
+        const maxW = settings.maxWidth > 0 ? Math.min(settings.maxWidth, videoObj.vw) : videoObj.vw;
 
-        const baseMaxW = settings.maxWidth > 0 ? Math.min(settings.maxWidth, videoObj.vw) : videoObj.vw;
+        const extracted = await extractFrames(videoObj, targetCount, maxW, onProgress);
 
-        // 19MB 초과 시 화질을 최대한 지키기 위한 단계별 조정 계획
-        // 1순위: 프레임 수 유지 -> 2순위: 프레임 수 소폭 감축 -> 3순위: 디더링/색수 조정 -> 4순위: 비율 유지 해상도 축소
-        const attempts = [
-          { count: baseFrames, maxW: baseMaxW, colors: settings.colors, dither: settings.dither, note: '' },
-          { count: Math.max(12, Math.round(baseFrames * 0.78)), maxW: baseMaxW, colors: settings.colors, dither: settings.dither, note: '19MB 최적화: 프레임 수 조정' },
-          { count: Math.max(10, Math.round(baseFrames * 0.65)), maxW: baseMaxW, colors: Math.min(settings.colors, 192), dither: settings.dither === 'fs_strong' ? 'bayer' : settings.dither, note: '19MB 최적화: 프레임/색상 조정' },
-          { count: Math.max(10, Math.round(baseFrames * 0.6)), maxW: Math.round(baseMaxW * 0.85), colors: Math.min(settings.colors, 192), dither: 'bayer', note: '19MB 최적화: 비율 유지 해상도 85%' },
-          { count: Math.max(8, Math.round(baseFrames * 0.5)), maxW: Math.round(baseMaxW * 0.72), colors: 128, dither: 'bayer', note: '19MB 최적화: 해상도 72%/128색' },
-          { count: Math.max(8, Math.round(baseFrames * 0.4)), maxW: Math.round(baseMaxW * 0.58), colors: 128, dither: 'none', note: '19MB 최적화: 해상도 58%/128색' }
-        ];
+        onProgress(45, `2-Pass 공통 팔레트 생성 중 (${settings.colors}색)...`);
+        await yieldUI();
+        const palette = buildGlobalPalette(extracted.frames, extracted.w, extracted.h, settings.colors);
 
-        let lastResult = null;
-        for (let a = 0; a < attempts.length; a++) {
-          const plan = attempts[a];
-          if (a > 0) {
-            onProgress(42, `용량 초과로 재최적화 중 (${a + 1}/${attempts.length})...`);
+        const blob = await encodeGif2Pass(
+          extracted.frames,
+          extracted.w,
+          extracted.h,
+          palette,
+          settings.dither,
+          async (p, m) => {
+            onProgress(50 + Math.round(p * 0.49), m);
+            await yieldUI();
           }
-          const extracted = await extractFrames(videoObj, plan.count, plan.maxW, (p, m) => {
-            if (a === 0) onProgress(p, m);
-          });
+        );
 
-          onProgress(48, `2-Pass 공통 팔레트 생성 중 (${plan.colors}색)...`);
-          const palette = buildGlobalPalette(extracted.frames, extracted.w, extracted.h, plan.colors);
-
-          const blob = encodeGif2Pass(
-            extracted.frames,
-            extracted.w,
-            extracted.h,
-            palette,
-            plan.dither,
-            (p, m) => onProgress(52 + Math.round(p * 0.46), m)
-          );
-
-          lastResult = {
-            blob,
-            width: extracted.w,
-            height: extracted.h,
-            frames: extracted.frames.length,
-            note: a === 0 ? '' : plan.note
-          };
-
-          if (blob.size <= MAX_BYTES) {
-            return lastResult;
-          }
-        }
-        lastResult.note = '최대 압축 후에도 19MB를 소폭 초과했습니다';
-        return lastResult;
+        return {
+          blob,
+          width: extracted.w,
+          height: extracted.h,
+          frames: extracted.frames.length,
+          usedFps
+        };
       } finally {
         URL.revokeObjectURL(videoObj.url);
       }
     }
 
-    // 2-Pass 전역 공통 팔레트 (Median-Cut 양자화)
     function buildGlobalPalette(frames, w, h, maxColors) {
-      // 1번 인덱스는 프레임 차분(Dirty Rectangle) 투명색으로 예약 가능하도록 maxColors-1 사용
       const target = Math.max(16, Math.min(255, maxColors - 1));
       const pixels = [];
       const totalPx = w * h;
-      const frameStep = Math.max(1, Math.floor(frames.length / 10));
-      const pxStep = Math.max(1, Math.floor(totalPx / 18000));
+      const frameStep = Math.max(1, Math.floor(frames.length / 8));
+      const pxStep = Math.max(1, Math.floor(totalPx / 12000));
 
       for (let fi = 0; fi < frames.length; fi += frameStep) {
         const d = frames[fi].data;
@@ -784,10 +868,7 @@
 
       let boxes = [{ pixels }];
       while (boxes.length < target) {
-        let bestIdx = -1;
-        let bestScore = -1;
-        let bestChan = 0;
-
+        let bestIdx = -1, bestScore = -1, bestChan = 0;
         for (let i = 0; i < boxes.length; i++) {
           const b = boxes[i];
           if (b.pixels.length < 2) continue;
@@ -807,7 +888,6 @@
             bestChan = range === rR ? 0 : (range === rG ? 1 : 2);
           }
         }
-
         if (bestIdx === -1) break;
         const box = boxes.splice(bestIdx, 1)[0];
         box.pixels.sort((a, b) => a[bestChan] - b[bestChan]);
@@ -821,15 +901,12 @@
         if (!b.pixels.length) continue;
         let sr = 0, sg = 0, sb = 0;
         for (let j = 0; j < b.pixels.length; j++) {
-          sr += b.pixels[j][0];
-          sg += b.pixels[j][1];
-          sb += b.pixels[j][2];
+          sr += b.pixels[j][0]; sg += b.pixels[j][1]; sb += b.pixels[j][2];
         }
         const n = b.pixels.length;
         palette.push([Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)]);
       }
 
-      // 256색 테이블 크기에 맞추고 마지막 인덱스를 투명색(차분)용으로 예약
       const transparentIndex = palette.length;
       while (palette.length < 256) palette.push([0, 0, 0]);
       return { colors: palette, validCount: transparentIndex, transparentIndex: Math.min(255, transparentIndex) };
@@ -841,7 +918,6 @@
       for (let i = 0; i < validCount; i++) {
         const p = palette[i];
         const dr = r - p[0], dg = g - p[1], db = b - p[2];
-        // 인체 시각 가중치 (녹색 민감도 반영)
         const dist = dr * dr * 0.299 + dg * dg * 0.587 + db * db * 0.114;
         if (dist < bestDist) {
           bestDist = dist;
@@ -860,9 +936,7 @@
         const strength = ditherMode === 'fs_weak' ? 0.45 : 0.9;
         const buf = new Float32Array(w * h * 3);
         for (let i = 0, p = 0; i < w * h; i++, p += 4) {
-          buf[i * 3] = rgba[p];
-          buf[i * 3 + 1] = rgba[p + 1];
-          buf[i * 3 + 2] = rgba[p + 2];
+          buf[i * 3] = rgba[p]; buf[i * 3 + 1] = rgba[p + 1]; buf[i * 3 + 2] = rgba[p + 2];
         }
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
@@ -916,29 +990,24 @@
       return out;
     }
 
-    // 순수 JS GIF89a 인코더 (Global Color Table + Dirty Rectangle 차분 최적화 + LZW)
-    function encodeGif2Pass(frames, w, h, paletteInfo, ditherMode, onProgress) {
+    async function encodeGif2Pass(frames, w, h, paletteInfo, ditherMode, onProgress) {
       const bytes = [];
       const writeByte = (v) => bytes.push(v & 0xff);
       const writeShort = (v) => { bytes.push(v & 0xff, (v >> 8) & 0xff); };
       const writeStr = (s) => { for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i)); };
 
-      // Header
       writeStr('GIF89a');
-      // Logical Screen Descriptor
       writeShort(w);
       writeShort(h);
-      writeByte(0xF7); // Global Color Table Flag=1, Color Res=7, Sort=0, Size=7 (256 colors)
-      writeByte(0);    // Background Color Index
-      writeByte(0);    // Pixel Aspect Ratio
+      writeByte(0xF7);
+      writeByte(0);
+      writeByte(0);
 
-      // Global Color Table (256 * 3)
       for (let i = 0; i < 256; i++) {
         const c = paletteInfo.colors[i];
         writeByte(c[0]); writeByte(c[1]); writeByte(c[2]);
       }
 
-      // Netscape 2.0 Loop Extension (infinite loop)
       writeByte(0x21); writeByte(0xFF); writeByte(11);
       writeStr('NETSCAPE2.0');
       writeByte(3); writeByte(1); writeShort(0); writeByte(0);
@@ -967,7 +1036,6 @@
             }
           }
           if (maxX === -1) {
-            // 변화 없음: 최소 1x1 투명 프레임으로 처리
             x0 = 0; y0 = 0; fw = 1; fh = 1; useTrans = true;
             subPixels = new Uint8Array([tIdx]);
           } else {
@@ -987,22 +1055,19 @@
           }
         }
 
-        // Graphic Control Extension
         writeByte(0x21); writeByte(0xF9); writeByte(4);
-        writeByte(useTrans ? 0x05 : 0x04); // Disposal: Do not dispose(1), transparent flag
+        writeByte(useTrans ? 0x05 : 0x04);
         writeShort(delayCs);
         writeByte(useTrans ? tIdx : 0);
         writeByte(0);
 
-        // Image Descriptor
         writeByte(0x2C);
         writeShort(x0); writeShort(y0);
         writeShort(fw); writeShort(fh);
-        writeByte(0); // Local Color Table Flag = 0 (공통 팔레트 사용)
+        writeByte(0);
 
-        // LZW Image Data
         const lzwData = lzwEncode(subPixels, 8);
-        writeByte(8); // min code size
+        writeByte(8);
         let pos = 0;
         while (pos < lzwData.length) {
           const chunk = Math.min(255, lzwData.length - pos);
@@ -1013,10 +1078,11 @@
         writeByte(0);
 
         prevIdx = curIdx;
-        onProgress(Math.round((fi + 1) / frames.length * 100), `GIF 인코딩 중 (${fi + 1}/${frames.length})`);
+        if (fi % 3 === 0 || fi === frames.length - 1) {
+          await onProgress(Math.round((fi + 1) / frames.length * 100), `GIF 인코딩 중 (${fi + 1}/${frames.length})`);
+        }
       }
 
-      // Trailer
       writeByte(0x3B);
       return new Blob([new Uint8Array(bytes)], { type: 'image/gif' });
     }
