@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MP4 → 고화질 GIF 일괄 변환기 (19MB 자동 최적화)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- JSZip for bulk ZIP download -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.8);
+    }
+    .drop-zone-active {
+      border-color: #6366f1 !important;
+      background-color: rgba(99, 102, 241, 0.08) !important;
+      transform: scale(1.005);
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(99, 102, 241, 0.5); }
+      50% { border-color: rgba(129, 140, 248, 1); }
+    }
+    .converting-card {
+      animation: pulse-border 2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-brand-500 selection:text-white">
+  <!-- 상단 헤더 -->
+  <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-purple-600 flex items-center justify-center shadow-lg shadow-brand-500/20 shrink-0">
+          <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white truncate">MP4 → GIF 스튜디오</h1>
+          <p class="text-xs text-slate-400 truncate">100% 브라우저 로컬 변환 · 19MB 이하 자동 최적화</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+          서버 업로드 없음 (보안 안전)
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <!-- 알림/토스트 컨테이너 -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- 상단 영역: 업로드 & 변환 설정 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 왼쪽: 다중 파일 드롭존 & 업로드된 목록 -->
+      <section class="lg:col-span-7 flex flex-col gap-4">
+        <div
+          id="dropZone"
+          class="relative group border-2 border-dashed border-slate-700 hover:border-brand-500/70 rounded-2xl bg-slate-900/60 p-6 sm:p-8 text-center transition-all duration-200 cursor-pointer"
+        >
+          <input
+            id="fileInput"
+            type="file"
+            multiple
+            accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+          />
+          <div class="flex flex-col items-center gap-3 pointer-events-none">
+            <div class="w-14 h-14 rounded-2xl bg-slate-800/90 group-hover:bg-brand-500/15 flex items-center justify-center border border-slate-700 group-hover:border-brand-500/40 transition-colors">
+              <svg class="w-7 h-7 text-brand-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <div>
+              <p class="text-base sm:text-lg font-semibold text-white">
+                영상 파일을 여기에 끌어다 놓거나 클릭하여 선택하세요
+              </p>
+              <p class="text-sm text-slate-400 mt-1">
+                MP4, WebM, MOV 다중 선택 지원 · 모든 변환은 내 PC 브라우저에서 처리됩니다
+              </p>
+            </div>
+            <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-medium shadow-md shadow-brand-600/20 mt-1">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              영상 파일 추가
+            </span>
+          </div>
+        </div>
+
+        <!-- 대기열 목록 헤더 -->
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            대기 중인 영상
+            <span id="queueCount" class="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300 font-medium">0</span>
+          </h2>
+          <button
+            id="clearAllBtn"
+            type="button"
+            class="text-xs text-slate-400 hover:text-rose-400 transition-colors hidden"
+          >
+            목록 전체 비우기
+          </button>
+        </div>
+
+        <!-- 업로드된 파일 카드 목록 -->
+        <div id="queueList" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+          <div id="emptyQueueState" class="rounded-2xl border border-slate-800/80 bg-slate-900/40 p-8 text-center text-slate-500 text-sm">
+            아직 추가된 영상이 없습니다. 상단 영역에서 변환할 MP4 파일을 추가해주세요.
+          </div>
+        </div>
+      </section>
+
+      <!-- 오른쪽: 유연한 변환 설정 패널 -->
+      <aside class="lg:col-span-5">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6 space-y-5 sticky top-24">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <svg class="w-5 h-5 text-brand-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+              </svg>
+              변환 및 용량 최적화 설정
+            </h2>
+          </div>
+
+          <!-- 19MB 자동 최적화 옵션 -->
+          <div class="rounded-xl bg-indigo-500/10 border border-indigo-500/25 p-3.5 space-y-2">
+            <label class="flex items-start gap-3 cursor-pointer">
+              <input
+                id="autoOptimizeCheckbox"
+                type="checkbox"
+                checked
+                class="mt-0.5 w-4 h-4 rounded border-slate-600 text-brand-600 focus:ring-brand-500 bg-slate-800"
+              />
+              <div class="flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-sm font-semibold text-indigo-200">19MB 이하 자동 맞춤 최적화</span>
+                  <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">권장</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                  결과물이 19MB를 초과하면 프레임 수(FPS)와 해상도를 단계적으로 자동 조정하여 19MB 이하의 최적 고화질로 재변환합니다.
+                </p>
+              </div>
+            </label>
+          </div>
+
+          <!-- 프레임 설정 모드 (FPS vs 총 프레임 수) -->
+          <div class="space-y-3">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400">프레임 설정 기준</label>
+            <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-950/70 border border-slate-800">
+              <button
+                type="button"
+                id="modeFpsBtn"
+                class="py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all bg-brand-600 text-white shadow"
+              >
+                FPS 기준
+              </button>
+              <button
+                type="button"
+                id="modeTotalBtn"
+                class="py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-white"
+              >
+                총 프레임 수 기준
+              </button>
+            </div>
+
+            <!-- FPS 슬라이더 -->
+            <div id="fpsControl" class="space-y-2 pt-1">
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-slate-300">초당 프레임 수 (FPS)</span>
+                <span id="fpsValue" class="font-bold text-brand-400">15 FPS</span>
+              </div>
+              <input
+                id="fpsSlider"
+                type="range"
+                min="5"
+                max="30"
+                step="1"
+                value="15"
+                class="w-full accent-brand-500 cursor-pointer"
+              />
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>5 (용량 절약)</span>
+                <span>15 (균형)</span>
+                <span>30 (초부드러움)</span>
+              </div>
+            </div>
+
+            <!-- 총 프레임 수 슬라이더 -->
+            <div id="totalFramesControl" class="space-y-2 pt-1 hidden">
+              <div class="flex items-center justify-between text-sm">
+                <span class="text-slate-300">영상당 총 프레임 수</span>
+                <span id="totalFramesValue" class="font-bold text-brand-400">60 프레임</span>
+              </div>
+              <input
+                id="totalFramesSlider"
+                type="range"
+                min="10"
+                max="150"
+                step="5"
+                value="60"
+                class="w-full accent-brand-500 cursor-pointer"
+              />
+              <div class="flex justify-between text-[11px] text-slate-500">
+                <span>10 프레임</span>
+                <span>60 프레임</span>
+                <span>150 프레임</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 출력 너비(해상도) & 화질 설정 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label for="widthSelect" class="block text-xs font-semibold text-slate-300">출력 너비 (해상도)</label>
+              <select
+                id="widthSelect"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 text-sm text-white px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                <option value="0">원본 크기 유지</option>
+                <option value="1280">1280px (HD)</option>
+                <option value="960">960px</option>
+                <option value="720" selected>720px (고화질 권장)</option>
+                <option value="640">640px (균형)</option>
+                <option value="480">480px (용량 우선)</option>
+              </select>
+            </div>
+
+            <div class="space-y-1.5">
+              <label for="qualitySelect" class="block text-xs font-semibold text-slate-300">화질 / 색상 품질</label>
+              <select
+                id="qualitySelect"
+                class="w-full rounded-xl bg-slate-950 border border-slate-700 text-sm text-white px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500"
+              >
+                <option value="high">고화질 (256색 · 디더링)</option>
+                <option value="balanced" selected>균형 (128색 · 권장)</option>
+                <option value="compact">용량 우선 (64색)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 최대 용량 표시 -->
+          <div class="flex items-center justify-between text-xs text-slate-400 bg-slate-950/60 border border-slate-800 rounded-xl px-3.5 py-2.5">
+            <span>목표 최대 파일 용량</span>
+            <span class="font-semibold text-emerald-400">19.00 MB 이하</span>
+          </div>
+
+          <!-- 변환 시작 버튼 -->
+          <button
+            id="convertAllBtn"
+            type="button"
+            disabled
+            class="w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-brand-600 to-purple-600 hover:from-brand-500 hover:to-purple-500 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base shadow-lg shadow-brand-600/20 transition-all flex items-center justify-center gap-2"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span id="convertBtnText">영상을 추가하면 변환할 수 있습니다</span>
+          </button>
+
+          <!-- 전체 진행 바 -->
+          <div id="overallProgressWrap" class="hidden space-y-2 pt-1">
+            <div class="flex items-center justify-between text-xs">
+              <span id="overallStatusText" class="text-slate-300 font-medium">변환 준비 중...</span>
+              <span id="overallPercentText" class="text-brand-400 font-bold">0%</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                id="overallProgressBar"
+                class="h-full bg-gradient-to-r from-brand-500 to-emerald-400 transition-all duration-300 rounded-full"
+                style="width: 0%"
+              ></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 하단 영역: 변환 결과 미리보기 & 일괄 다운로드 -->
+    <section id="resultsSection" class="hidden space-y-4 pt-4 border-t border-slate-800/80">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+            변환된 GIF 미리보기
+            <span id="resultCount" class="px-2.5 py-0.5 rounded-full text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">0</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">각 이미지를 클릭하면 크게 확대하여 확인할 수 있습니다.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="downloadAllIndividualBtn"
+            type="button"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs sm:text-sm font-medium transition-colors flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            모두 개별 다운로드
+          </button>
+          <button
+            id="downloadZipBtn"
+            type="button"
+            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold shadow-md shadow-emerald-600/20 transition-colors flex items-center gap-2"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+            </svg>
+            전체 ZIP 다운로드
+          </button>
+        </div>
+      </div>
+
+      <!-- 반응형 카드 그리드 -->
+      <div id="resultsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+  </main>
+
+  <!-- 확대 미리보기 모달 -->
+  <div
+    id="previewModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+  >
+    <div class="relative max-w-4xl w-full bg-slate-900 border border-slate-700 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
+        <div class="min-w-0 pr-4">
+          <h3 id="modalTitle" class="text-sm sm:text-base font-bold text-white truncate">미리보기</h3>
+          <p id="modalMeta" class="text-xs text-slate-400 truncate"></p>
+        </div>
+        <button
+          id="closeModalBtn"
+          type="button"
+          class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          aria-label="닫기"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="bg-slate-950 flex items-center justify-center p-4 max-h-[70vh] overflow-auto">
+        <img id="modalImage" src="" alt="GIF 확대 미리보기" class="max-w-full max-h-[65vh] rounded-lg object-contain" />
+      </div>
+      <div class="flex items-center justify-end gap-3 px-5 py-3.5 border-t border-slate-800 bg-slate-900">
+        <button
+          id="modalDownloadBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold transition-colors flex items-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          이 GIF 다운로드
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 애플리케이션 스크립트 (순수 JS 내장 GIF 인코더 포함 - CORS/외부 Worker 오류 없음) -->
+  <script>
+    (() => {
+      'use strict';
+
+      const MAX_BYTES = 19 * 1024 * 1024; // 19MB
+
+      // 상태 관리
+      const state = {
+        items: [], // { id, file, name, size, duration, width, height, thumbUrl, status, progress, statusText, result }
+        frameMode: 'fps', // 'fps' | 'total'
+        isConverting: false,
+        modalResult: null
+      };
+
+      // DOM 참조
+      const els = {
+        dropZone: document.getElementById('dropZone'),
+        fileInput: document.getElementById('fileInput'),
+        queueCount: document.getElementById('queueCount'),
+        clearAllBtn: document.getElementById('clearAllBtn'),
+        queueList: document.getElementById('queueList'),
+        emptyQueueState: document.getElementById('emptyQueueState'),
+        autoOptimizeCheckbox: document.getElementById('autoOptimizeCheckbox'),
+        modeFpsBtn: document.getElementById('modeFpsBtn'),
+        modeTotalBtn: document.getElementById('modeTotalBtn'),
+        fpsControl: document.getElementById('fpsControl'),
+        totalFramesControl: document.getElementById('totalFramesControl'),
+        fpsSlider: document.getElementById('fpsSlider'),
+        fpsValue: document.getElementById('fpsValue'),
+        totalFramesSlider: document.getElementById('totalFramesSlider'),
+        totalFramesValue: document.getElementById('totalFramesValue'),
+        widthSelect: document.getElementById('widthSelect'),
+        qualitySelect: document.getElementById('qualitySelect'),
+        convertAllBtn: document.getElementById('convertAllBtn'),
+        convertBtnText: document.getElementById('convertBtnText'),
+        overallProgressWrap: document.getElementById('overallProgressWrap'),
+        overallStatusText: document.getElementById('overallStatusText'),
+        overallPercentText: document.getElementById('overallPercentText'),
+        overallProgressBar: document.getElementById('overallProgressBar'),
+        resultsSection: document.getElementById('resultsSection'),
+        resultCount: document.getElementById('resultCount'),
+        resultsGrid: document.getElementById('resultsGrid'),
+        downloadAllIndividualBtn: document.getElementById('downloadAllIndividualBtn'),
+        downloadZipBtn: document.getElementById('downloadZipBtn'),
+        previewModal: document.getElementById('previewModal'),
+        closeModalBtn: document.getElementById('closeModalBtn'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalMeta: document.getElementById('modalMeta'),
+        modalImage: document.getElementById('modalImage'),
+        modalDownloadBtn: document.getElementById('modalDownloadBtn'),
+        toastContainer: document.getElementById('toastContainer')
+      };
+
+      // 유틸리티 함수
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        const mb = bytes / (1024 * 1024);
+        if (mb >= 0.1) return `${mb.toFixed(2)} MB`;
+        return `${(bytes / 1024).toFixed(1)} KB`;
+      }
+
+      function formatDuration(sec) {
+        if (!Number.isFinite(sec)) return '0:00';
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      function getBaseName(fileName) {
+        return fileName.replace(/\.[^/.]+$/, '');
+      }
+
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'bg-slate-800 border-slate-700 text-slate-100',
+          success: 'bg-emerald-950/90 border-emerald-500/40 text-emerald-200',
+          warning: 'bg-amber-950/90 border-amber-500/40 text-amber-200',
+          error: 'bg-rose-950/90 border-rose-500/40 text-rose-200'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        els.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(() => toast.remove(), 300);
+        }, 3500);
+      }
+
+      // ============================================================
+      // 순수 JavaScript 내장 GIF89a + Median-Cut 양자화 + LZW 인코더
+      // 외부 CDN Worker / CORS 이슈 없이 브라우저에서 100% 안정 동작
+      // ============================================================
+      class SimpleGifEncoder {
+        constructor(width, height, colorCount = 128, dither = false) {
+          this.width = width;
+          this.height = height;
+          this.colorCount = Math.min(256, Math.max(16, colorCount));
+          this.dither = dither;
+          this.bytes = [];
+        }
+
+        writeByte(b) {
+          this.bytes.push(b & 0xff);
+        }
+
+        writeBytes(arr) {
+          for (let i = 0; i < arr.length; i++) this.bytes.push(arr[i] & 0xff);
+        }
+
+        writeShort(v) {
+          this.writeByte(v & 0xff);
+          this.writeByte((v >> 8) & 0xff);
+        }
+
+        writeString(str) {
+          for (let i = 0; i < str.length; i++) this.writeByte(str.charCodeAt(i));
+        }
+
+        writeHeader() {
+          this.writeString('GIF89a');
+          this.writeShort(this.width);
+          this.writeShort(this.height);
+          // Global Color Table 없음 (프레임별 Local Color Table 사용으로 화질 극대화)
+          this.writeByte(0x70);
+          this.writeByte(0x00);
+          this.writeByte(0x00);
+          // Netscape 2.0 무한 반복 확장 블록
+          this.writeBytes([0x21, 0xff, 0x0b]);
+          this.writeString('NETSCAPE2.0');
+          this.writeBytes([0x03, 0x01, 0x00, 0x00, 0x00]);
+        }
+
+        // Median-Cut 기반 빠른 팔레트 생성
+        buildPalette(rgba) {
+          const pixelCount = this.width * this.height;
+          const step = Math.max(1, Math.floor(pixelCount / 4096));
+          const samples = [];
+          for (let i = 0; i < pixelCount; i += step) {
+            const o = i * 4;
+            samples.push([rgba[o], rgba[o + 1], rgba[o + 2]]);
+          }
+
+          const boxes = [samples];
+          while (boxes.length < this.colorCount) {
+            let bestIdx = -1;
+            let bestRange = -1;
+            let bestChannel = 0;
+            for (let i = 0; i < boxes.length; i++) {
+              const box = boxes[i];
+              if (box.length < 2) continue;
+              let minR = 255, maxR = 0, minG = 255, maxG = 0, minB = 255, maxB = 0;
+              for (let j = 0; j < box.length; j++) {
+                const p = box[j];
+                if (p[0] < minR) minR = p[0]; if (p[0] > maxR) maxR = p[0];
+                if (p[1] < minG) minG = p[1]; if (p[1] > maxG) maxG = p[1];
+                if (p[2] < minB) minB = p[2]; if (p[2] > maxB) maxB = p[2];
+              }
+              const rr = maxR - minR, gr = maxG - minG, br = maxB - minB;
+              const range = Math.max(rr, gr, br);
+              if (range > bestRange) {
+                bestRange = range;
+                bestIdx = i;
+                bestChannel = range === rr ? 0 : range === gr ? 1 : 2;
+              }
+            }
+            if (bestIdx === -1 || bestRange === 0) break;
+            const target = boxes.splice(bestIdx, 1)[0];
+            target.sort((a, b) => a[bestChannel] - b[bestChannel]);
+            const mid = target.length >> 1;
+            boxes.push(target.slice(0, mid), target.slice(mid));
+          }
+
+          const palette = [];
+          for (let i = 0; i < boxes.length; i++) {
+            const box = boxes[i];
+            let r = 0, g = 0, b = 0;
+            for (let j = 0; j < box.length; j++) {
+              r += box[j][0]; g += box[j][1]; b += box[j][2];
+            }
+            const len = box.length || 1;
+            palette.push([Math.round(r / len), Math.round(g / len), Math.round(b / len)]);
+          }
+
+          let tableBits = 1;
+          while ((1 << tableBits) < palette.length && tableBits < 8) tableBits++;
+          const tableSize = 1 << tableBits;
+          while (palette.length < tableSize) palette.push([0, 0, 0]);
+          return { palette, tableBits };
+        }
+
+        // 캐시 기반 최근접 색상 탐색
+        quantizePixels(rgba, palette) {
+          const w = this.width;
+          const h = this.height;
+          const indices = new Uint8Array(w * h);
+          const cache = new Map();
+
+          const findNearest = (r, g, b) => {
+            const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+            const hit = cache.get(key);
+            if (hit !== undefined) return hit;
+            let best = 0;
+            let bestDist = Infinity;
+            for (let i = 0; i < palette.length; i++) {
+              const p = palette[i];
+              const dr = r - p[0], dg = g - p[1], db = b - p[2];
+              const dist = dr * dr + dg * dg + db * db;
+              if (dist < bestDist) {
+                bestDist = dist;
+                best = i;
+              }
+            }
+            cache.set(key, best);
+            return best;
+          };
+
+          if (!this.dither) {
+            for (let i = 0; i < w * h; i++) {
+              const o = i * 4;
+              indices[i] = findNearest(rgba[o], rgba[o + 1], rgba[o + 2]);
+            }
+          } else {
+            // Floyd-Steinberg 디더링 (고화질 옵션)
+            const buf = new Float32Array(w * h * 3);
+            for (let i = 0; i < w * h; i++) {
+              buf[i * 3] = rgba[i * 4];
+              buf[i * 3 + 1] = rgba[i * 4 + 1];
+              buf[i * 3 + 2] = rgba[i * 4 + 2];
+            }
+            for (let y = 0; y < h; y++) {
+              for (let x = 0; x < w; x++) {
+                const i = y * w + x;
+                const p3 = i * 3;
+                const r = Math.min(255, Math.max(0, Math.round(buf[p3])));
+                const g = Math.min(255, Math.max(0, Math.round(buf[p3 + 1])));
+                const b = Math.min(255, Math.max(0, Math.round(buf[p3 + 2])));
+                const idx = findNearest(r, g, b);
+                indices[i] = idx;
+                const er = r - palette[idx][0];
+                const eg = g - palette[idx][1];
+                const eb = b - palette[idx][2];
+                const spread = (nx, ny, factor) => {
+                  if (nx >= 0 && nx < w && ny < h) {
+                    const ni = (ny * w + nx) * 3;
+                    buf[ni] += er * factor;
+                    buf[ni + 1] += eg * factor;
+                    buf[ni + 2] += eb * factor;
+                  }
+                };
+                spread(x + 1, y, 7 / 16);
+                spread(x - 1, y + 1, 3 / 16);
+                spread(x, y + 1, 5 / 16);
+                spread(x + 1, y + 1, 1 / 16);
+              }
+            }
+          }
+          return indices;
+        }
+
+        // LZW 압축
+        writeLZW(indices, minCodeSize) {
+          this.writeByte(minCodeSize);
+          const clearCode = 1 << minCodeSize;
+          const endCode = clearCode + 1;
+          let codeSize = minCodeSize + 1;
+          let nextCode = endCode + 1;
+          let maxCode = 1 << codeSize;
+
+          const dict = new Int32Array(4096 * 256);
+          dict.fill(-1);
+
+          let bitBuffer = 0;
+          let bitCount = 0;
+          const subBlock = [];
+
+          const flushSubBlock = () => {
+            if (subBlock.length > 0) {
+              this.writeByte(subBlock.length);
+              this.writeBytes(subBlock);
+              subBlock.length = 0;
+            }
+          };
+
+          const emit = (code) => {
+            bitBuffer |= code << bitCount;
+            bitCount += codeSize;
+            while (bitCount >= 8) {
+              subBlock.push(bitBuffer & 0xff);
+              bitBuffer >>= 8;
+              bitCount -= 8;
+              if (subBlock.length === 255) flushSubBlock();
+            }
+          };
+
+          emit(clearCode);
+          let prefix = indices[0];
+          for (let i = 1; i < indices.length; i++) {
+            const k = indices[i];
+            const dictKey = (prefix << 8) | k;
+            const found = dict[dictKey];
+            if (found !== -1) {
+              prefix = found;
+            } else {
+              emit(prefix);
+              if (nextCode < 4096) {
+                dict[dictKey] = nextCode++;
+                if (nextCode > maxCode && codeSize < 12) {
+                  codeSize++;
+                  maxCode = 1 << codeSize;
+                }
+              } else {
+                emit(clearCode);
+                dict.fill(-1);
+                codeSize = minCodeSize + 1;
+                nextCode = endCode + 1;
+                maxCode = 1 << codeSize;
+              }
+              prefix = k;
+            }
+          }
+          emit(prefix);
+          emit(endCode);
+          if (bitCount > 0) subBlock.push(bitBuffer & 0xff);
+          flushSubBlock();
+          this.writeByte(0x00); // Block terminator
+        }
+
+        addFrame(rgba, delayMs) {
+          const { palette, tableBits } = this.buildPalette(rgba);
+          const indices = this.quantizePixels(rgba, palette);
+          const delayCs = Math.max(2, Math.round(delayMs / 10));
+
+          // Graphic Control Extension
+          this.writeBytes([0x21, 0xf9, 0x04, 0x04]);
+          this.writeShort(delayCs);
+          this.writeByte(0x00);
+          this.writeByte(0x00);
+
+          // Image Descriptor (Local Color Table 포함)
+          this.writeByte(0x2c);
+          this.writeShort(0);
+          this.writeShort(0);
+          this.writeShort(this.width);
+          this.writeShort(this.height);
+          this.writeByte(0x80 | (tableBits - 1));
+
+          // Local Color Table
+          for (let i = 0; i < palette.length; i++) {
+            this.writeByte(palette[i][0]);
+            this.writeByte(palette[i][1]);
+            this.writeByte(palette[i][2]);
+          }
+
+          const minCodeSize = Math.max(2, tableBits);
+          this.writeLZW(indices, minCodeSize);
+        }
+
+        finish() {
+          this.writeByte(0x3b); // GIF Trailer
+          return new Blob([new Uint8Array(this.bytes)], { type: 'image/gif' });
+        }
+      }
+
+      // ============================================================
+      // 비디오 메타데이터 추출 및 썸네일 생성
+      // ============================================================
+      function readVideoMeta(file) {
+        return new Promise((resolve, reject) => {
+          const url = URL.createObjectURL(file);
+          const video = document.createElement('video');
+          video.muted = true;
+          video.playsInline = true;
+          video.preload = 'metadata';
+          video.src = url;
+
+          const cleanup = () => {
+            video.removeAttribute('src');
+            video.load();
+          };
+
+          video.onloadedmetadata = () => {
+            const targetTime = Math.min(0.5, video.duration * 0.1 || 0);
+            video.currentTime = targetTime;
+          };
+
+          video.onseeked = () => {
+            try {
+              const canvas = document.createElement('canvas');
+              const tw = 160;
+              const th = Math.max(90, Math.round((video.videoHeight / (video.videoWidth || 1)) * tw));
+              canvas.width = tw;
+              canvas.height = th;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(video, 0, 0, tw, th);
+              const thumbUrl = canvas.toDataURL('image/jpeg', 0.75);
+              resolve({
+                duration: video.duration || 0,
+                width: video.videoWidth || 0,
+                height: video.videoHeight || 0,
+                thumbUrl,
+                objectUrl: url
+              });
+              cleanup();
+            } catch (e) {
+              cleanup();
+              reject(e);
+            }
+          };
+
+          video.onerror = () => {
+            URL.revokeObjectURL(url);
+            cleanup();
+            reject(new Error('영상 메타데이터를 읽을 수 없습니다.'));
+          };
+        });
+      }
+
+      function seekVideo(video, time) {
+        return new Promise((resolve) => {
+          const onSeeked = () => {
+            video.removeEventListener('seeked', onSeeked);
+            resolve();
+          };
+          video.addEventListener('seeked', onSeeked);
+          video.currentTime = Math.min(Math.max(0, time), Math.max(0, video.duration - 0.01));
+        });
+      }
+
+      // 단일 시도 GIF 인코딩
+      async function encodeVideoToGif(item, width, totalFrames, colorCount, dither, onProgress) {
+        const video = document.createElement('video');
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'auto';
+        const url = URL.createObjectURL(item.file);
+        video.src = url;
+
+        await new Promise((resolve, reject) => {
+          video.onloadedmetadata = resolve;
+          video.onerror = () => reject(new Error('영상을 불러올 수 없습니다.'));
+        });
+
+        const srcW = video.videoWidth || 640;
+        const srcH = video.videoHeight || 360;
+        const outW = width > 0 ? Math.min(width, srcW) : srcW;
+        const outH = Math.max(2, Math.round((srcH / srcW) * outW));
+        const duration = Math.max(0.2, video.duration || 1);
+        const safeFrames = Math.max(2, Math.min(totalFrames, 180));
+        const delayMs = (duration * 1000) / safeFrames;
+        const effectiveFps = safeFrames / duration;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        const encoder = new SimpleGifEncoder(outW, outH, colorCount, dither);
+        encoder.writeHeader();
+
+        for (let i = 0; i < safeFrames; i++) {
+          const t = (i / safeFrames) * duration;
+          await seekVideo(video, t);
+          ctx.drawImage(video, 0, 0, outW, outH);
+          const imgData = ctx.getImageData(0, 0, outW, outH);
+          encoder.addFrame(imgData.data, delayMs);
+          onProgress((i + 1) / safeFrames);
+          // UI 반응성 유지
+          await new Promise((r) => setTimeout(r, 0));
+        }
+
+        const blob = encoder.finish();
+        URL.revokeObjectURL(url);
+        return {
+          blob,
+          width: outW,
+          height: outH,
+          frames: safeFrames,
+          fps: effectiveFps
+        };
+      }
+
+      // 19MB 이하 자동 최적화 루프
+      async function convertWithOptimization(item, settings, onItemUpdate) {
+        const duration = Math.max(0.2, item.duration || 1);
+        let targetWidth = settings.width > 0 ? Math.min(settings.width, item.width || settings.width) : (item.width || 640);
+        let targetFrames = settings.frameMode === 'fps'
+          ? Math.max(4, Math.min(180, Math.round(duration * settings.fps)))
+          : settings.totalFrames;
+
+        let colorCount = settings.quality === 'high' ? 256 : settings.quality === 'balanced' ? 128 : 64;
+        let dither = settings.quality === 'high';
+
+        const maxAttempts = settings.autoOptimize ? 6 : 1;
+        let lastResult = null;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          const attemptLabel = attempt === 1
+            ? `인코딩 중 (${targetWidth}px · ${targetFrames}프레임)`
+            : `19MB 초과로 자동 최적화 재시도 #${attempt} (${targetWidth}px · ${targetFrames}프레임)`;
+
+          onItemUpdate(0, attemptLabel);
+
+          lastResult = await encodeVideoToGif(
+            item,
+            targetWidth,
+            targetFrames,
+            colorCount,
+            dither,
+            (p) => onItemUpdate(Math.round(p * 100), attemptLabel)
+          );
+
+          if (!settings.autoOptimize || lastResult.blob.size <= MAX_BYTES) {
+            return { ...lastResult, optimizedAttempts: attempt, underLimit: lastResult.blob.size <= MAX_BYTES };
+          }
+
+          // 19MB 초과 시 단계적으로 해상도/프레임/색상 수 축소
+          if (attempt === 1) {
+            colorCount = Math.min(colorCount, 128);
+            dither = false;
+            targetFrames = Math.max(10, Math.round(targetFrames * 0.78));
+          } else if (attempt === 2) {
+            targetWidth = Math.max(320, Math.round(targetWidth * 0.8));
+          } else if (attempt === 3) {
+            colorCount = 64;
+            targetFrames = Math.max(8, Math.round(targetFrames * 0.75));
+          } else {
+            targetWidth = Math.max(240, Math.round(targetWidth * 0.75));
+            targetFrames = Math.max(6, Math.round(targetFrames * 0.75));
+          }
+        }
+
+        return { ...lastResult, optimizedAttempts: maxAttempts, underLimit: lastResult.blob.size <= MAX_BYTES };
+      }
+
+      // ============================================================
+      // UI 렌더링
+      // ============================================================
+      function renderQueue() {
+        els.queueCount.textContent = String(state.items.length);
+        els.clearAllBtn.classList.toggle('hidden', state.items.length === 0 || state.isConverting);
+
+        if (state.items.length === 0) {
+          els.queueList.innerHTML = '';
+          els.queueList.appendChild(els.emptyQueueState);
+          els.emptyQueueState.classList.remove('hidden');
+          els.convertAllBtn.disabled = true;
+          els.convertBtnText.textContent = '영상을 추가하면 변환할 수 있습니다';
+          return;
+        }
+
+        els.emptyQueueState.classList.add('hidden');
+        els.convertAllBtn.disabled = state.isConverting;
+        els.convertBtnText.textContent = state.isConverting
+          ? 'GIF 변환 및 최적화 진행 중...'
+          : `${state.items.length}개 영상 GIF로 일괄 변환하기`;
+
+        els.queueList.innerHTML = state.items.map((item) => {
+          const isConverting = item.status === 'converting';
+          const isDone = item.status === 'done';
+          const isError = item.status === 'error';
+
+          return `
+            <div class="rounded-2xl border ${isConverting ? 'border-brand-500 converting-card bg-slate-900' : 'border-slate-800 bg-slate-900/70'} p-3.5 transition-all">
+              <div class="flex items-center gap-3.5">
+                <img
+                  src="${item.thumbUrl}"
+                  alt="${item.name}"
+                  class="w-20 h-14 sm:w-24 sm:h-16 rounded-xl object-cover bg-slate-800 shrink-0 border border-slate-700/80"
+                />
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="text-sm font-semibold text-white truncate" title="${item.name}">${item.name}</p>
+                    ${!state.isConverting ? `
+                      <button
+                        type="button"
+                        data-remove-id="${item.id}"
+                        class="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0"
+                        title="삭제"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    ` : ''}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 mt-1">
+                    <span>${formatBytes(item.size)}</span>
+                    <span>•</span>
+                    <span>${formatDuration(item.duration)}</span>
+                    <span>•</span>
+                    <span>${item.width}×${item.height}</span>
+                  </div>
+
+                  ${isConverting || isDone || isError ? `
+                    <div class="mt-2.5 space-y-1">
+                      <div class="flex items-center justify-between text-[11px]">
+                        <span class="${isError ? 'text-rose-400' : isDone ? 'text-emerald-400' : 'text-brand-300'} truncate pr-2">
+                          ${item.statusText}
+                        </span>
+                        <span class="font-bold ${isDone ? 'text-emerald-400' : 'text-slate-300'} shrink-0">
+                          ${isError ? '오류' : `${item.progress}%`}
+                        </span>
+                      </div>
+                      <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div
+                          class="h-full rounded-full transition-all duration-200 ${isError ? 'bg-rose-500' : isDone ? 'bg-emerald-500' : 'bg-brand-500'}"
+                          style="width: ${item.progress}%"
+                        ></div>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // 삭제 버튼 이벤트 연결
+        els.queueList.querySelectorAll('[data-remove-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-remove-id');
+            const target = state.items.find((x) => x.id === id);
+            if (target?.result?.url) URL.revokeObjectURL(target.result.url);
+            state.items = state.items.filter((x) => x.id !== id);
+            renderQueue();
+            renderResults();
+          });
+        });
+      }
+
+      function renderResults() {
+        const doneItems = state.items.filter((item) => item.status === 'done' && item.result);
+        els.resultCount.textContent = String(doneItems.length);
+        els.resultsSection.classList.toggle('hidden', doneItems.length === 0);
+
+        els.resultsGrid.innerHTML = doneItems.map((item) => {
+          const r = item.result;
+          const gifName = `${getBaseName(item.name)}.gif`;
+          return `
+            <article class="rounded-2xl border border-slate-800 bg-slate-900/80 overflow-hidden flex flex-col hover:border-brand-500/50 transition-colors">
+              <div
+                class="relative bg-slate-950 aspect-video overflow-hidden cursor-pointer group"
+                data-preview-id="${item.id}"
+              >
+                <img src="${r.url}" alt="${gifName}" class="w-full h-full object-contain group-hover:scale-[1.02] transition-transform duration-200" />
+                <div class="absolute inset-0 bg-black/0 group-hover:bg-black/30 transition-colors flex items-center justify-center">
+                  <span class="opacity-0 group-hover:opacity-100 transition-opacity px-3 py-1.5 rounded-full bg-black/70 text-white text-xs font-medium backdrop-blur-sm">
+                    클릭하여 크게 보기
+                  </span>
+                </div>
+                <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                  ${r.underLimit
+                    ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/90 text-white shadow">19MB 이하 통과</span>`
+                    : `<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/90 text-white shadow">19MB 초과</span>`
+                  }
+                </div>
+              </div>
+
+              <div class="p-4 flex flex-col gap-3 flex-1">
+                <div class="min-w-0">
+                  <h3 class="text-sm font-bold text-white truncate" title="${gifName}">${gifName}</h3>
+                  <div class="grid grid-cols-2 gap-2 mt-2.5 text-xs">
+                    <div class="rounded-lg bg-slate-950/70 border border-slate-800 px-2.5 py-1.5">
+                      <span class="text-slate-500 block text-[10px]">최종 용량</span>
+                      <span class="font-bold ${r.underLimit ? 'text-emerald-400' : 'text-amber-400'}">${formatBytes(r.blob.size)}</span>
+                    </div>
+                    <div class="rounded-lg bg-slate-950/70 border border-slate-800 px-2.5 py-1.5">
+                      <span class="text-slate-500 block text-[10px]">해상도</span>
+                      <span class="font-semibold text-slate-200">${r.width}×${r.height}</span>
+                    </div>
+                    <div class="rounded-lg bg-slate-950/70 border border-slate-800 px-2.5 py-1.5">
+                      <span class="text-slate-500 block text-[10px]">총 프레임</span>
+                      <span class="font-semibold text-slate-200">${r.frames} 프레임</span>
+                    </div>
+                    <div class="rounded-lg bg-slate-950/70 border border-slate-800 px-2.5 py-1.5">
+                      <span class="text-slate-500 block text-[10px]">평균 FPS</span>
+                      <span class="font-semibold text-slate-200">${r.fps.toFixed(1)} FPS</span>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  data-download-id="${item.id}"
+                  class="mt-auto w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs sm:text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  GIF 다운로드
+                </button>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        // 미리보기 확대 이벤트
+        els.resultsGrid.querySelectorAll('[data-preview-id]').forEach((el) => {
+          el.addEventListener('click', () => {
+            const id = el.getAttribute('data-preview-id');
+            const item = state.items.find((x) => x.id === id);
+            if (!item?.result) return;
+            state.modalResult = item;
+            const r = item.result;
+            els.modalTitle.textContent = `${getBaseName(item.name)}.gif`;
+            els.modalMeta.textContent = `${formatBytes(r.blob.size)} · ${r.width}×${r.height} · ${r.frames}프레임 (${r.fps.toFixed(1)} FPS)`;
+            els.modalImage.src = r.url;
+            els.previewModal.classList.remove('hidden');
+            els.previewModal.classList.add('flex');
+          });
+        });
+
+        // 개별 다운로드 이벤트
+        els.resultsGrid.querySelectorAll('[data-download-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-download-id');
+            const item = state.items.find((x) => x.id === id);
+            if (item?.result) triggerDownload(item.result.url, `${getBaseName(item.name)}.gif`);
+          });
+        });
+      }
+
+      function triggerDownload(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+
+      // 파일 추가 처리
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList).filter((f) =>
+          f.type.startsWith('video/') || /\.(mp4|webm|mov)$/i.test(f.name)
+        );
+
+        if (files.length === 0) {
+          showToast('MP4, WebM, MOV 영상 파일만 업로드할 수 있습니다.', 'warning');
+          return;
+        }
+
+        showToast(`${files.length}개의 영상을 불러오는 중...`, 'info');
+        for (const file of files) {
+          try {
+            const meta = await readVideoMeta(file);
+            state.items.push({
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              file,
+              name: file.name,
+              size: file.size,
+              duration: meta.duration,
+              width: meta.width,
+              height: meta.height,
+              thumbUrl: meta.thumbUrl,
+              status: 'idle',
+              progress: 0,
+              statusText: '대기 중',
+              result: null
+            });
+          } catch (err) {
+            showToast(`${file.name}: ${err.message}`, 'error');
+          }
+        }
+        renderQueue();
+      }
+
+      // ============================================================
+      // 이벤트 바인딩
+      // ============================================================
+      els.fileInput.addEventListener('change', (e) => {
+        if (e.target.files?.length) handleFiles(e.target.files);
+        e.target.value = '';
+      });
+
+      ['dragenter', 'dragover'].forEach((evt) => {
+        els.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          els.dropZone.classList.add('drop-zone-active');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evt) => {
+        els.dropZone.addEventListener(evt, (e) => {
+          e.preventDefault();
+          els.dropZone.classList.remove('drop-zone-active');
+        });
+      });
+
+      els.dropZone.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files?.length) handleFiles(e.dataTransfer.files);
+      });
+
+      els.clearAllBtn.addEventListener('click', () => {
+        state.items.forEach((item) => {
+          if (item.result?.url) URL.revokeObjectURL(item.result.url);
+        });
+        state.items = [];
+        renderQueue();
+        renderResults();
+      });
+
+      // 프레임 모드 전환
+      els.modeFpsBtn.addEventListener('click', () => {
+        state.frameMode = 'fps';
+        els.modeFpsBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all bg-brand-600 text-white shadow';
+        els.modeTotalBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-white';
+        els.fpsControl.classList.remove('hidden');
+        els.totalFramesControl.classList.add('hidden');
+      });
+
+      els.modeTotalBtn.addEventListener('click', () => {
+        state.frameMode = 'total';
+        els.modeTotalBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all bg-brand-600 text-white shadow';
+        els.modeFpsBtn.className = 'py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-400 hover:text-white';
+        els.totalFramesControl.classList.remove('hidden');
+        els.fpsControl.classList.add('hidden');
+      });
+
+      els.fpsSlider.addEventListener('input', (e) => {
+        els.fpsValue.textContent = `${e.target.value} FPS`;
+      });
+
+      els.totalFramesSlider.addEventListener('input', (e) => {
+        els.totalFramesValue.textContent = `${e.target.value} 프레임`;
+      });
+
+      // 일괄 변환 실행
+      els.convertAllBtn.addEventListener('click', async () => {
+        if (state.isConverting || state.items.length === 0) return;
+
+        state.isConverting = true;
+        els.overallProgressWrap.classList.remove('hidden');
+        renderQueue();
+
+        const settings = {
+          autoOptimize: els.autoOptimizeCheckbox.checked,
+          frameMode: state.frameMode,
+          fps: Number(els.fpsSlider.value),
+          totalFrames: Number(els.totalFramesSlider.value),
+          width: Number(els.widthSelect.value),
+          quality: els.qualitySelect.value
+        };
+
+        const total = state.items.length;
+        let completed = 0;
+
+        for (let i = 0; i < total; i++) {
+          const item = state.items[i];
+          if (item.result?.url) URL.revokeObjectURL(item.result.url);
+          item.status = 'converting';
+          item.progress = 0;
+          item.statusText = '변환 준비 중...';
+          renderQueue();
+
+          try {
+            const res = await convertWithOptimization(item, settings, (p, text) => {
+              item.progress = p;
+              item.statusText = text;
+              const overall = Math.round(((i + p / 100) / total) * 100);
+              els.overallProgressBar.style.width = `${overall}%`;
+              els.overallPercentText.textContent = `${overall}%`;
+              els.overallStatusText.textContent = `[${i + 1}/${total}] ${item.name} 변환 중...`;
+              renderQueue();
+            });
+
+            item.result = { ...res, url: URL.createObjectURL(res.blob) };
+            item.status = 'done';
+            item.progress = 100;
+            item.statusText = res.underLimit
+              ? `완료 (${formatBytes(res.blob.size)} · 19MB 이하 통과)`
+              : `완료 (${formatBytes(res.blob.size)})`;
+            completed++;
+            renderResults();
+          } catch (err) {
+            item.status = 'error';
+            item.statusText = err.message || '변환 실패';
+            showToast(`${item.name} 변환 중 오류가 발생했습니다.`, 'error');
+          }
+          renderQueue();
+        }
+
+        state.isConverting = false;
+        els.overallProgressBar.style.width = '100%';
+        els.overallPercentText.textContent = '100%';
+        els.overallStatusText.textContent = `모든 변환 완료 (${completed}/${total} 성공)`;
+        renderQueue();
+        showToast(`${completed}개의 GIF 변환이 완료되었습니다!`, 'success');
+      });
+
+      // 일괄 개별 다운로드
+      els.downloadAllIndividualBtn.addEventListener('click', () => {
+        const doneItems = state.items.filter((x) => x.status === 'done' && x.result);
+        doneItems.forEach((item, idx) => {
+          setTimeout(() => {
+            triggerDownload(item.result.url, `${getBaseName(item.name)}.gif`);
+          }, idx * 250);
+        });
+      });
+
+      // 전체 ZIP 다운로드
+      els.downloadZipBtn.addEventListener('click', async () => {
+        const doneItems = state.items.filter((x) => x.status === 'done' && x.result);
+        if (doneItems.length === 0) return;
+
+        els.downloadZipBtn.disabled = true;
+        const originalText = els.downloadZipBtn.innerHTML;
+        els.downloadZipBtn.textContent = 'ZIP 압축 중...';
+
+        try {
+          const zip = new JSZip();
+          doneItems.forEach((item) => {
+            zip.file(`${getBaseName(item.name)}.gif`, item.result.blob);
+          });
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const zipUrl = URL.createObjectURL(zipBlob);
+          triggerDownload(zipUrl, `converted-gifs-${Date.now()}.zip`);
+          setTimeout(() => URL.revokeObjectURL(zipUrl), 5000);
+          showToast('ZIP 파일 다운로드를 시작했습니다.', 'success');
+        } catch (err) {
+          showToast('ZIP 파일 생성 중 오류가 발생했습니다.', 'error');
+        } finally {
+          els.downloadZipBtn.disabled = false;
+          els.downloadZipBtn.innerHTML = originalText;
+        }
+      });
+
+      // 모달 제어
+      const closeModal = () => {
+        els.previewModal.classList.add('hidden');
+        els.previewModal.classList.remove('flex');
+        state.modalResult = null;
+      };
+      els.closeModalBtn.addEventListener('click', closeModal);
+      els.previewModal.addEventListener('click', (e) => {
+        if (e.target === els.previewModal) closeModal();
+      });
+      els.modalDownloadBtn.addEventListener('click', () => {
+        if (state.modalResult?.result) {
+          triggerDownload(state.modalResult.result.url, `${getBaseName(state.modalResult.name)}.gif`);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
